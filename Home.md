@@ -47,7 +47,6 @@ A modern Python 3.12+ speech-to-text dictation application for Linux using OpenA
 
 ### Reference
 
-- [Keycodes Reference](Keycodes-Reference) - Supported keys for hotkey binding
 - [Config Options](Config-Options) - All configuration values explained
 
 ## Requirements
