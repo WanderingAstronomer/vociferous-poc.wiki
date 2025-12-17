@@ -127,10 +127,6 @@ key_listener.disable_capture_mode()
 
 In capture mode, normal hotkey detection is bypassed.
 
-## Supported Keys
-
-See [Keycodes Reference](Keycodes-Reference) for the complete list of supported keys.
-
 ## Troubleshooting
 
 ### evdev: Permission denied
