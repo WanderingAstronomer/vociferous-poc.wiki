@@ -13,6 +13,7 @@ For an overview, installation, and contribution rules, see [README.md](../../REA
 ### Architecture
 
 - [Backend Architecture](Backend-Architecture) - Module structure and design patterns
+- [UI Architecture](UI-Architecture) - Component hierarchy and styling system
 - [Threading Model](Threading-Model) - Qt signals/slots and worker threads
 - [Configuration Schema](Configuration-Schema) - YAML-based settings system
 
@@ -22,6 +23,7 @@ For an overview, installation, and contribution rules, see [README.md](../../REA
 - [Hotkey System](Hotkey-System) - evdev/pynput backends and key detection
 - [Text Output](Text-Output) - Clipboard workflow
 - [History Storage](History-Storage) - SQLite persistence and focus groups
+- [Metrics & Calculations](Metrics-Calculations) - Formulas for WPM and Time Saved
 
 ### Reference
 
