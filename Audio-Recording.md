@@ -44,7 +44,7 @@ is_speech = vad.is_speech(frame.tobytes(), sample_rate)
 +--------------------------------------------------------+
 |                   ResultThread.run()                   |
 +--------------------------------------------------------+
-| 1) Emit statusSignal: 'recording'                      |
+| 1) Emit resultReady: 'recording'                       |
 |                                                        |
 | 2) Start audio InputStream                             |
 |    with callback handler                               |
@@ -52,23 +52,18 @@ is_speech = vad.is_speech(frame.tobytes(), sample_rate)
 | 3) Drop first ~150 ms of data                          |
 |    (buffers out hotkey click / key noise)              |
 |                                                        |
-| 4) Loop: process incoming frames:                      |
+| 4) Audio Callback (PortAudio Thread):                  |
+|      - Push frame to queue                             |
+|      - Calculate RMS amplitude                         |
+|      - Emit audioLevelUpdated(normalized_float)        |
 |                                                        |
-|      +---------------------------------------------+   |
-|      | If frame contains speech:                   |   |
-|      |     silence_counter = 0                     |   |
-|      | Else:                                       |   |
-|      |     silence_counter += 1                    |   |
-|      |                                             |   |
-|      | If silence_counter > threshold:             |   |
-|      |     break out of loop                       |   |
-|      +---------------------------------------------+   |
+| 5) Loop: process incoming frames:                      |
+|      (See Silence Detection)                           |
 |                                                        |
-| 5) Stop audio InputStream                              |
+| 6) Stop audio InputStream                              |
 |                                                        |
-| 6) Return captured audio (numpy array)                 |
+| 7) Return captured audio (numpy array)                 |
 +--------------------------------------------------------+
-
 ```
 
 ## Audio Format
