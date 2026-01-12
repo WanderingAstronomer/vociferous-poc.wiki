@@ -64,25 +64,24 @@ This checks all required packages are importable and reports any missing depende
 
 ## Running the Application
 
-### GPU Mode (Recommended)
+### Standard Launch (Recommended)
 
 ```bash
 ./vociferous.sh
 ```
 
-This wrapper:
+This wrapper script is the most reliable way to launch Vociferous. It:
+- Sets `LD_LIBRARY_PATH` for CUDA libraries (crucial for GPU acceleration)
+- Suppresses verbose Vulkan warnings
+- Activates the virtual environment automatically
 
-- Sets `LD_LIBRARY_PATH` for CUDA libraries in the venv
-- Suppresses verbose Vulkan warnings with `RUST_LOG=error`
-- Activates the virtual environment
+### Direct Python Launch
 
-### CPU Mode
+You can also run the python script directly. It attempts to self-configure the environment (re-executing itself if needed), but the shell wrapper is more robust.
 
 ```bash
 python scripts/run.py
 ```
-
-If you see CUDA library warnings, use `./vociferous.sh` instead.
 
 ## First Run
 
