@@ -49,9 +49,15 @@ section_name:
 
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |
-| `max_history_entries` | int | `1000` | Maximum history entries to keep |
-| `print_to_terminal` | bool | `true` | Print status to terminal |
 | `add_trailing_space` | bool | `true` | Add space after transcription |
+| `print_to_terminal` | bool | `true` | Print status to terminal |
+
+### refinement
+
+| Setting | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | bool | `true` | Enable experimental grammar refinement |
+| `system_prompt` | str | *(Hidden)* | System instruction for the refinement model |
 
 ## Accessing Configuration
 
