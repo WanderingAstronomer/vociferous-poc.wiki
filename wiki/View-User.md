@@ -11,7 +11,7 @@ The User View provides:
 - **Usage Insights**: Personalized analysis of your speaking vs. typing speed.
 - **About Information**: Version details and documentation links.
 
-![User View](images/user_view.png)
+<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/user_view.png" alt="User View" width="800" />
 
 ---
 

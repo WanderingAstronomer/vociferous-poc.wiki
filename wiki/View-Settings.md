@@ -14,7 +14,7 @@ The Settings View allows users to:
 - Calibrate the voice visualizer
 - Manage History and Application state
 
-![Settings View](images/settings_view.png)
+<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/settings_view.png" alt="Settings View" width="800" />
 
 ---
 

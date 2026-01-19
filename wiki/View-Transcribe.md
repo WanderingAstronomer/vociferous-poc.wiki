@@ -2,7 +2,7 @@
 
 The **Transcribe View** is the primary operational surface of Vociferous. It remains in focus during active dictation, recording, and immediate post-processing. It is designed as a state-driven workspace that adapts to the current phase of the transcription lifecycle.
 
-![Transcribe View - Idle State](images/transcribe_view.png)
+<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/transcribe_view.png" alt="Transcribe View - Idle State" width="800" />
 
 ## Component Hierarchy
 
@@ -33,7 +33,7 @@ The view implements a strict state machine (`WorkspaceState`) that dictates UI b
     *   `Stop Recording`: Finalizes the audio and begins transcription.
     *   `Cancel Recording`: Discards the current buffer immediately.
 
-![Transcribe View - Active Recording](images/transcribe_view-active_recording.png)
+<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/transcribe_view-active_recording.png" alt="Transcribe View - Active Recording" width="800" />
 
 ### 3. TRANSCRIBING
 *   **Visuals**: **Amber/Busy** styling.

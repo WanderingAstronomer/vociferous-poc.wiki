@@ -3,13 +3,13 @@
   <p><strong>Privacy-first, local-first speech-to-text for Linux</strong></p>
 
   <p>
-    <a href="https://github.com/your-username/Vociferous/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.0.0-blue.svg" alt="Version 3.0.0"/></a>
+    <a href="https://github.com/WanderingAstronomer/Vociferous/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.0.0-blue.svg" alt="Version 3.0.0"/></a>
     <img src="https://img.shields.io/badge/platform-Linux-green.svg" alt="Platform Linux"/>
     <img src="https://img.shields.io/badge/license-MIT-yellow.svg" alt="License MIT"/>
   </p>
 
   <br/>
-  <img src="images/transcribe_view.png" alt="Vociferous Transcribe View" width="800"/>
+  <img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/transcribe_view.png" alt="Vociferous Transcribe View" width="800"/>
   <p><em>The main transcription interface featuring real-time audio capture and Whisper inference.</em></p>
 </div>
 
@@ -89,23 +89,23 @@ Ready to begin using Vociferous? Follow the installation guide to get up and run
 
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px; justify-items: center;">
   <div style="text-align: center;">
-    <img src="images/history_view.png" alt="History View" style="width: 100%; max-width: 400px; height: auto;">
+    <img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/history_view.png" alt="History View" style="width: 100%; max-width: 400px; height: auto;">
     <br/><em>History View</em>
   </div>
   <div style="text-align: center;">
-    <img src="images/search_and_manage_view.png" alt="Search View" style="width: 100%; max-width: 400px; height: auto;">
+    <img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/search_and_manage_view.png" alt="Search View" style="width: 100%; max-width: 400px; height: auto;">
     <br/><em>Search View</em>
   </div>
   <div style="text-align: center;">
-    <img src="images/refinement_view.png" alt="Refine View" style="width: 100%; max-width: 400px; height: auto;">
+    <img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/refinement_view.png" alt="Refine View" style="width: 100%; max-width: 400px; height: auto;">
     <br/><em>Refine View</em>
   </div>
   <div style="text-align: center;">
-    <img src="images/settings_view.png" alt="Settings View" style="width: 100%; max-width: 400px; height: auto;">
+    <img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/settings_view.png" alt="Settings View" style="width: 100%; max-width: 400px; height: auto;">
     <br/><em>Settings View</em>
   </div>
   <div style="text-align: center;">
-    <img src="images/user_view.png" alt="User View" style="width: 100%; max-width: 400px; height: auto;">
+    <img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/user_view.png" alt="User View" style="width: 100%; max-width: 400px; height: auto;">
     <br/><em>User View</em>
   </div>
 </div>
@@ -116,9 +116,9 @@ Ready to begin using Vociferous? Follow the installation guide to get up and run
 
 | Resource | Link |
 | :--- | :--- |
-| **GitHub Repository** | [Vociferous on GitHub](https://github.com/your-username/Vociferous) |
-| **Issue Tracker** | [Report Issues & Bugs](https://github.com/your-username/Vociferous/issues) |
-| **Changelog** | [Full Version History](https://github.com/your-username/Vociferous/blob/main/CHANGELOG.md) |
+| **GitHub Repository** | [Vociferous on GitHub](https://github.com/WanderingAstronomer/Vociferous) |
+| **Issue Tracker** | [Report Issues & Bugs](https://github.com/WanderingAstronomer/Vociferous/issues) |
+| **Changelog** | [Full Version History](https://github.com/WanderingAstronomer/Vociferous/blob/main/CHANGELOG.md) |
 
 <br/>
 

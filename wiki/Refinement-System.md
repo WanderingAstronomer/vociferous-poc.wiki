@@ -2,7 +2,7 @@
 
 The **Refinement Engine** is an intelligent post-processing subsystem that transforms raw, verbatim transcription into polished, formatted text. It leverages Small Language Models (SLMs) running locally to understand intent, correct grammar, and apply structural formatting without sacrificing privacy.
 
-![Refinement View](images/refinement_view.png)
+<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/refinement_view.png" alt="Refinement View" width="800" />
 
 ## Architecture
 

@@ -211,7 +211,7 @@ Services encapsulate business logic and run on background threads.
 
 **Role:** Application shell containing navigation and view host
 
-![MainWindow Layout](images/transcribe_view.png)
+<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/transcribe_view.png" alt="MainWindow Layout" width="800" />
 
 ### View Architecture
 

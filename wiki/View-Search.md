@@ -2,7 +2,7 @@
 
 The **Search View** provides a table-based interface for deep exploration of the transcript database. Unlike the chronologically oriented History View, the Search View is optimized for text retrieval and bulk visualization.
 
-![Search View](images/search_and_manage_view.png)
+<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/search_and_manage_view.png" alt="Search View" width="800" />
 
 ## Component Hierarchy
 

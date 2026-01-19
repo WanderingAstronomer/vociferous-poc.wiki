@@ -32,7 +32,7 @@ sudo usermod -a -G input $USER
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/your-username/Vociferous.git
+git clone https://github.com/WanderingAstronomer/Vociferous.git
 cd Vociferous
 ```
 
@@ -215,5 +215,5 @@ To remove:
 
 ---
 
-![Startup Log](images/startup_log.png)
+<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/startup_log.png" alt="Startup Log" width="800" />
 *Application startup showing model loading and initialization*

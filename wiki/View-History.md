@@ -2,7 +2,7 @@
 
 The **History View** provides a master-detail interface for navigating active and archived transcripts. It is designed for quick browsing and detailed review without leaving the main window context.
 
-![History View](images/history_view.png)
+<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/history_view.png" alt="History View" width="800" />
 
 ## Component Hierarchy
 

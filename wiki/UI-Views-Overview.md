@@ -10,7 +10,7 @@ Vociferous uses a **single-page application pattern** with a ViewHost that displ
 
 ### Layout
 
-![Application Layout](images/transcribe_view.png)
+<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/transcribe_view.png" alt="Application Layout" width="800" />
 
 ### Components
 

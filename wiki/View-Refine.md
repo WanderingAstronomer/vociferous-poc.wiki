@@ -2,7 +2,7 @@
 
 The **Refine View** provides an AI-powered interface for improving transcription quality. It enables semantic post-processing using locally hosted Small Language Models (SLMs).
 
-![Refine View](images/refinement_view.png)
+<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/refinement_view.png" alt="Refine View" width="800" />
 
 ## Component Hierarchy
 
