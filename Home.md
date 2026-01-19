@@ -32,12 +32,12 @@
 
 ---
 
-## Quick Start
+## Getting Started
 
-Ready to start dictating? Get up and running in minutes:
+Ready to begin using Vociferous? Follow the installation guide to get up and running:
 
 > [!TIP]
-> **[Installation & First Run Guide →](Getting-Started)**
+> **[Installation & First Run Guide](Getting-Started)**
 
 ---
 
@@ -85,23 +85,13 @@ Ready to start dictating? Get up and running in minutes:
 
 ---
 
-<h2 id="screenshots">Additional Screenshots</h2>
+## Additional Screenshots
 
-<table align="center">
-<tbody>
-<tr>
-<td align="center"><img src="../images/history_view.png" alt="History View" width="350"/><br/><sub><em>History View</em></sub></td>
-<td align="center"><img src="../images/search_and_manage_view.png" alt="Search View" width="350"/><br/><sub><em>Search View</em></sub></td>
-</tr>
-<tr>
-<td align="center"><img src="../images/refinement_view.png" alt="Refine View" width="350"/><br/><sub><em>Refine View</em></sub></td>
-<td align="center"><img src="../images/settings_view.png" alt="Settings View" width="350"/><br/><sub><em>Settings View</em></sub></td>
-</tr>
-<tr>
-<td align="center" colspan="2"><img src="../images/user_view.png" alt="User View" width="350"/><br/><sub><em>User View</em></sub></td>
-</tr>
-</tbody>
-</table>
+| | |
+|:---:|:---:|
+| <img src="../images/history_view.png" width="400" alt="History View"><br/><sub>**History View**</sub> | <img src="../images/search_and_manage_view.png" width="400" alt="Search View"><br/><sub>**Search View**</sub> |
+| <img src="../images/refinement_view.png" width="400" alt="Refine View"><br/><sub>**Refine View**</sub> | <img src="../images/settings_view.png" width="400" alt="Settings View"><br/><sub>**Settings View**</sub> |
+| <img src="../images/user_view.png" width="400" alt="User View"><br/><sub>**User View**</sub> | |
 
 ---
 
