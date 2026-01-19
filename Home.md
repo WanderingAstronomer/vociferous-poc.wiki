@@ -9,7 +9,7 @@
   </p>
 
   <br/>
-  <img src="../images/transcribe_view.png" alt="Vociferous Transcribe View" width="800"/>
+  <img src="images/transcribe_view.png" alt="Vociferous Transcribe View" width="800"/>
   <p><em>The main transcription interface featuring real-time audio capture and Whisper inference.</em></p>
 </div>
 
@@ -87,11 +87,28 @@ Ready to begin using Vociferous? Follow the installation guide to get up and run
 
 ## Additional Screenshots
 
-| | |
-|:---:|:---:|
-| <img src="../images/history_view.png" width="400" alt="History View"><br/><sub>**History View**</sub> | <img src="../images/search_and_manage_view.png" width="400" alt="Search View"><br/><sub>**Search View**</sub> |
-| <img src="../images/refinement_view.png" width="400" alt="Refine View"><br/><sub>**Refine View**</sub> | <img src="../images/settings_view.png" width="400" alt="Settings View"><br/><sub>**Settings View**</sub> |
-| <img src="../images/user_view.png" width="400" alt="User View"><br/><sub>**User View**</sub> | |
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px; justify-items: center;">
+  <div style="text-align: center;">
+    <img src="images/history_view.png" alt="History View" style="width: 100%; max-width: 400px; height: auto;">
+    <br/><em>History View</em>
+  </div>
+  <div style="text-align: center;">
+    <img src="images/search_and_manage_view.png" alt="Search View" style="width: 100%; max-width: 400px; height: auto;">
+    <br/><em>Search View</em>
+  </div>
+  <div style="text-align: center;">
+    <img src="images/refinement_view.png" alt="Refine View" style="width: 100%; max-width: 400px; height: auto;">
+    <br/><em>Refine View</em>
+  </div>
+  <div style="text-align: center;">
+    <img src="images/settings_view.png" alt="Settings View" style="width: 100%; max-width: 400px; height: auto;">
+    <br/><em>Settings View</em>
+  </div>
+  <div style="text-align: center;">
+    <img src="images/user_view.png" alt="User View" style="width: 100%; max-width: 400px; height: auto;">
+    <br/><em>User View</em>
+  </div>
+</div>
 
 ---
 
