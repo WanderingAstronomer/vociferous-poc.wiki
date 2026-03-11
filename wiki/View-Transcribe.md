@@ -2,11 +2,7 @@
 
 The **TranscribeView** is Vociferous's primary workspace — where recordings happen, transcriptions land, and quick edits begin. It's the default view on launch.
 
-<<<<<<< HEAD
-![Transcribe View](images/transcribe_view-idle.png)
-=======
-![Transcribe View](wiki/images/transcribe_view-idle.png)
->>>>>>> 1dd9597 (v6.0.0 — Complete Wiki Overhaul)
+![Transcribe View](https://raw.githubusercontent.com/wiki/WanderingAstronomer/Vociferous/wiki/images/transcribe_view-idle.png)
 
 ---
 
@@ -41,11 +37,7 @@ When no recording or transcript is active:
 
 ## Recording State
 
-<<<<<<< HEAD
-![Active Recording](images/transcribe_view-recording.png)
-=======
-![Active Recording](wiki/images/transcribe_view-recording.png)
->>>>>>> 1dd9597 (v6.0.0 — Complete Wiki Overhaul)
+![Active Recording](https://raw.githubusercontent.com/wiki/WanderingAstronomer/Vociferous/wiki/images/transcribe_view-recording.png)
 
 - **RecordingPulse** — Audio-reactive blob animation (10-point Catmull-Rom spline with 280ms retarget) that responds to real-time voice activity via `audio_level` WebSocket events
 - **Elapsed Timer** — Updated every second

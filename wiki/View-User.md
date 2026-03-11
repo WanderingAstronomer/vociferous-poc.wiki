@@ -2,11 +2,7 @@
 
 The **UserView** is a personal analytics dashboard that transforms your transcription history into insights about speaking patterns, productivity, and speech quality.
 
-<<<<<<< HEAD
-![User Dashboard](images/user_view-dashboard.png)
-=======
-![User Dashboard](wiki/images/user_view-dashboard.png)
->>>>>>> 1dd9597 (v6.0.0 — Complete Wiki Overhaul)
+![User Dashboard](https://raw.githubusercontent.com/wiki/WanderingAstronomer/Vociferous/wiki/images/user_view-dashboard.png)
 
 ---
 

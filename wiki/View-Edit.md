@@ -2,11 +2,7 @@
 
 The **EditView** is a dedicated single-transcript editor for detailed editing, tag management, and metadata control. It's the "deep work" complement to TranscribeView's inline editing.
 
-<<<<<<< HEAD
-![Edit View](images/edit_view.png)
-=======
-![Edit View](wiki/images/edit_view.png)
->>>>>>> 1dd9597 (v6.0.0 — Complete Wiki Overhaul)
+![Edit View](https://raw.githubusercontent.com/wiki/WanderingAstronomer/Vociferous/wiki/images/edit_view.png)
 
 ---
 

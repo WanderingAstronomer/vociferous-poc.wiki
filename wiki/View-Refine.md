@@ -2,11 +2,7 @@
 
 The **RefineView** is the SLM-powered refinement workspace. Select a transcript, optionally customize the instructions, and watch the small language model transform raw speech into polished text.
 
-<<<<<<< HEAD
-![Refinement View](images/refinement_view.png)
-=======
-![Refinement View](wiki/images/refinement_view.png)
->>>>>>> 1dd9597 (v6.0.0 — Complete Wiki Overhaul)
+![Refinement View](https://raw.githubusercontent.com/wiki/WanderingAstronomer/Vociferous/wiki/images/refinement_view.png)
 
 ---
 
