@@ -1,297 +1,211 @@
 # Architecture
 
-This page documents the architectural design of Vociferous, including component boundaries, communication patterns, and threading model.
+This page documents the system design of Vociferous — its component layers, communication patterns, and threading model.
 
 ---
 
 ## Overview
 
-Vociferous follows a **layered architecture** with clear separation between:
+Vociferous is a **hybrid Python/JavaScript desktop application**. The Python backend handles all business logic, audio capture, ASR inference, and SLM refinement. The JavaScript frontend (Svelte 5) provides the user interface, rendered inside a native OS window via `pywebview`.
 
-1. **Core Layer** — Application coordination, configuration, exceptions
-2. **Services Layer** — Business logic (transcription, refinement, audio)
-3. **Database Layer** — Persistence and data access
-4. **UI Layer** — PyQt6 views, components, and styling
+Communication between frontend and backend happens over **REST** (commands) and **WebSocket** (state synchronization), even though both run locally.
 
-The following diagram shows how components are organized across these layers:
+### Layer Separation
 
-```mermaid
-flowchart TB
-    subgraph UI["UI Layer"]
-        Views["Views"]
-        Components["Components"]
-        Styles["Styles"]
-        Widgets["Widgets"]
-        MainWindow["MainWindow"]
-        Views --> MainWindow
-        Components --> MainWindow
-    end
-
-    subgraph Core["Core Layer"]
-        AC["ApplicationCoordinator<br/>(Composition Root)"]
-        StateMgr["StateManager"]
-        ConfigMgr["ConfigManager"]
-        ResourceMgr["ResourceManager"]
-        EngineClient["EngineClient"]
-        AC --> StateMgr
-        AC --> ConfigMgr
-        AC --> ResourceMgr
-        AC --> EngineClient
-    end
-
-    subgraph Runtime["Core Runtime"]
-        EngineServer["EngineServer"]
-        WhisperEngine["TranscriptionEngine"]
-        AudioCapture["AudioCapture"]
-        SLMService["SLMService"]
-        EngineServer --> WhisperEngine
-        EngineServer --> AudioCapture
-        EngineServer --> SLMService
-    end
-
-    subgraph Database["Database Layer"]
-        HistoryManager["HistoryManager"]
-        Models["ORM Models"]
-        SignalBridge["SignalBridge"]
-    end
-
-    MainWindow --> AC
-    EngineClient --> EngineServer
-    AC --> HistoryManager
+```
+┌─────────────────────────────────────────────┐
+│  pywebview Window (Native OS Shell)         │
+│  ┌───────────────────────────────────────┐  │
+│  │  Svelte 5 SPA (Vite + Tailwind v4)    │  │
+│  │  ┌──────────┐  ┌──────────────────┐   │  │
+│  │  │ REST API │  │ WebSocket Events │   │  │
+│  │  └────┬─────┘  └────────┬─────────┘   │  │
+│  └───────┼─────────────────┼─────────────┘  │
+└──────────┼─────────────────┼────────────────┘
+           │                 │
+┌──────────┼─────────────────┼────────────────┐
+│  Litestar Server (API Thread)               │
+│  ┌────────────────────────────────────────┐ │
+│  │          CommandBus / EventBus         │ │
+│  └──────────┬─────────────┬───────────────┘ │
+│             │             │                 │
+│  ┌──────────┴──┐   ┌──────┴───────────┐     │
+│  │  Handlers   │   │  Services        │     │
+│  │  (Intents)  │   │  (Audio, ASR,    │     │
+│  │             │   │   SLM, DB)       │     │
+│  └─────────────┘   └──────────────────┘     │
+└─────────────────────────────────────────────┘
 ```
 
-**Trace:**
-- `src/ui/components/main_window/main_window.py` — `MainWindow`
-- `src/core/application_coordinator.py` — `ApplicationCoordinator`
-- `src/core_runtime/client.py` — `EngineClient`
-- `src/core_runtime/server.py` — `EngineServer`
-- `src/core_runtime/engine.py` — `TranscriptionEngine`
-- `src/services/slm_service.py` — `SLMService`
-- `src/database/history_manager.py` — `HistoryManager`
+### Key Source Files
+
+| File | Purpose |
+|------|---------|
+| `src/main.py` | Entry point, lock file, launches coordinator |
+| `src/core/application_coordinator.py` | **Composition root** — wires all components |
+| `src/core/command_bus.py` | Intent dispatch and handler registry |
+| `src/core/event_bus.py` | Event publication and subscription |
+| `src/api/app.py` | Litestar application factory |
+| `src/core/resource_manager.py` | Platform-aware path resolution |
+| `src/core/settings.py` | Settings persistence (JSON) |
+
+---
+
+## The Intent Pattern (H-Pattern)
+
+All state changes follow a strict unidirectional flow:
+
+```
+Frontend UI → POST /api/intents → CommandBus → Handler → Service Logic → EventBus → WebSocket → Frontend Store
+```
+
+### Rules
+
+1. **API handlers only dispatch intents.** They never call services directly.
+2. **Handlers coordinate.** They call services, update the database, and emit events.
+3. **Events flow outward.** The EventBus pushes state changes to the frontend via WebSocket.
+
+### Example: Recording Flow
+
+```
+User clicks mic → POST /api/intents { type: "BeginRecordingIntent" }
+  → CommandBus dispatches to RecordingHandler
+  → Handler starts audio capture thread
+  → Handler emits "recording_started" via EventBus
+  → WebSocket broadcasts to frontend
+  → Frontend updates recording state, shows pulse animation
+
+User clicks stop → POST /api/intents { type: "StopRecordingIntent" }
+  → RecordingHandler stops capture, calls TranscriptionService.transcribe()
+  → Whisper inference runs (background thread)
+  → Result saved to DB, events emitted
+  → WebSocket broadcasts transcript to frontend
+```
+
+### Intent Catalog
+
+Intents are defined as dataclasses in `src/core/intents/`:
+
+| Category | Intents |
+|----------|---------|
+| **Recording** | `BeginRecordingIntent`, `StopRecordingIntent`, `CancelRecordingIntent`, `ToggleRecordingIntent` |
+| **Transcripts** | `CommitEditsIntent`, `RevertToRawIntent`, `DeleteTranscriptIntent`, `BatchDeleteTranscriptsIntent`, `RenameTranscriptIntent`, `RetitleTranscriptIntent`, `AppendToTranscriptIntent` |
+| **Refinement** | `RefineTranscriptIntent`, `CommitRefinementIntent`, `BulkRefineTranscriptsIntent`, `CancelBulkRefinementIntent` |
+| **Tags** | `CreateTagIntent`, `UpdateTagIntent`, `DeleteTagIntent`, `AssignTagsIntent`, `BatchToggleTagIntent` |
+| **System** | `UpdateConfigIntent`, `ClearTranscriptsIntent`, `RestartEngineIntent`, `RefreshInsightIntent`, `ImportAudioFileIntent` |
 
 ---
 
 ## ApplicationCoordinator
 
-The `ApplicationCoordinator` is the **composition root** — the single point where all major components are instantiated and wired together.
-
-### Location
-
-`src/core/application_coordinator.py`
+The `ApplicationCoordinator` (`src/core/application_coordinator.py`) is the **composition root** — the single place where all components are instantiated and wired.
 
 ### Responsibilities
 
 | Responsibility | Description |
 |----------------|-------------|
-| Component Instantiation | Create all services, managers, and UI |
-| Signal Wiring | Connect Qt signals between components |
-| Lifecycle Management | Handle startup, shutdown, restart |
-| State Propagation | Push engine state to UI |
+| Component creation | Instantiates DB, services, handlers, API server |
+| Bus wiring | Registers intent handlers with CommandBus |
+| Lifecycle | Manages startup (window + API thread) and shutdown |
+| Event routing | Connects EventBus to WebSocket broadcast |
 
-### Key Methods
+### Startup Sequence
 
-```python
-class ApplicationCoordinator:
-    def __init__(self):
-        # Create components
-        self.config_manager = ConfigManager.instance()
-        self.state_manager = StateManager()
-        self.history_manager = HistoryManager()
-        self.engine_client = EngineClient()
-        self.slm_service = SLMService()
-        self.main_window = MainWindow()
-        
-        # Wire signals
-        self._connect_signals()
-    
-    def start(self):
-        """Start all background threads and show UI."""
-        self.engine_client.start()
-        self.slm_thread.start()
-        self.main_window.show()
-    
-    def shutdown(self):
-        """Clean shutdown of all components."""
-        self.slm_service.cleanup()
-        self.engine_client.stop()
-        self.history_manager.close()
-```
+1. Initialize settings (`init_settings()`)
+2. Create `TranscriptDB` (runs migrations)
+3. Create services (`TranscriptionService`, `SLMRuntime`, `AudioService`)
+4. Create handlers and register with `CommandBus`
+5. Start Litestar API server on a background thread
+6. Open `pywebview` window pointing at `frontend/dist/index.html`
 
 ### Invariant
 
-> **The orchestrator is the ONLY entity allowed to push background engine state (Recording, Transcribing, Idle) into the UI layer.**
-
-*Derived from implementation: Direct UI mutation from background components is forbidden.*
-
----
-
-## Engine Client/Server Pattern
-
-Vociferous uses an **IPC pattern** to separate the UI process from compute-intensive operations.
-
-### Components
-
-| Component | Location | Purpose |
-|-----------|----------|---------|
-| EngineClient | `src/core_runtime/client.py` | UI-side proxy |
-| EngineServer | `src/core_runtime/server.py` | Worker process |
-| TranscriptionEngine | `src/core_runtime/engine.py` | Whisper wrapper |
-
-### Communication Flow
-
-```mermaid
-sequenceDiagram
-    participant UI as MainWindow
-    participant AC as Coordinator
-    participant EC as EngineClient
-    participant ES as EngineServer
-    participant TE as TranscriptionEngine
-
-    UI->>AC: BeginRecordingIntent
-    AC->>EC: start_recording()
-    EC->>ES: IPC: START_RECORDING
-    ES->>ES: Begin audio capture
-    
-    UI->>AC: StopRecordingIntent
-    AC->>EC: stop_recording()
-    EC->>ES: IPC: STOP_RECORDING
-    ES->>TE: transcribe(audio)
-    TE-->>ES: TranscriptionResult
-    ES-->>EC: IPC: RESULT
-    EC-->>AC: transcription_complete(result)
-    AC-->>UI: display_transcript(result)
-```
-
-### State Machine
-
-```mermaid
-stateDiagram-v2
-    [*] --> IDLE
-    IDLE --> RECORDING: start_recording()
-    RECORDING --> TRANSCRIBING: stop_recording()
-    TRANSCRIBING --> IDLE: result_ready
-    RECORDING --> IDLE: cancel_recording()
-    TRANSCRIBING --> IDLE: error
-```
-
----
-
-## Service Layer
-
-Services encapsulate business logic and run on background threads.
-
-### SLMService
-
-**Location:** `src/services/slm_service.py`
-
-**Purpose:** Manage refinement model lifecycle and execution
-
-**Thread:** Dedicated QThread via `moveToThread()`
-
-**Key Signals:**
-- `stateChanged(SLMState)` — State machine transition
-- `refinementSuccess(int, str)` — Refinement complete
-- `refinementError(int, str)` — Refinement failed
-
-### WhisperTranscriptionEngine
-
-**Location:** `src/core_runtime/engine.py`
-
-**Purpose:** Wrap faster-whisper for transcription
-
-**Thread:** Runs in EngineServer process
-
----
-
-## UI Layer
-
-### MainWindow
-
-**Location:** `src/ui/components/main_window/main_window.py`
-
-**Role:** Application shell containing navigation and view host
-
-<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/transcribe_view.png" alt="MainWindow Layout" width="800" />
-
-### View Architecture
-
-All views extend `BaseView` and implement:
-
-```python
-class ViewInterface(Protocol):
-    def get_view_id(self) -> str: ...
-    def get_capabilities(self) -> Capabilities: ...
-    def dispatch_action(self, action_id: ActionId) -> None: ...
-    def get_selection(self) -> SelectionState: ...
-```
-
-### Navigation
-
-```mermaid
-flowchart LR
-    IR[IconRail] -->|click| VH[ViewHost]
-    VH -->|show| TV[TranscribeView]
-    VH -->|show| HV[HistoryView]
-    VH -->|show| SV[SearchView]
-    VH -->|show| RV[RefineView]
-    VH -->|show| SetV[SettingsView]
-    VH -->|show| UV[UserView]
-```
+> **The coordinator is the ONLY component that wires services to handlers.** Individual handlers receive their dependencies via constructor injection — they never import services directly.
 
 ---
 
 ## Threading Model
 
-### Thread Inventory
+Vociferous runs four distinct execution contexts:
 
-| Thread | Owner | Purpose |
-|--------|-------|---------|
-| Main Thread | QApplication | UI event loop |
-| Engine Server | Subprocess | Audio capture, transcription |
-| SLM Thread | QThread | Refinement inference |
-| Provisioning | QThreadPool | Model downloads |
+```
+┌────────────────────────────┐
+│  Main/UI Thread            │  ← pywebview event loop (GTK/Cocoa/MSHTML)
+│  ZERO blocking allowed     │
+├────────────────────────────┤
+│  API Thread                │  ← Litestar async server (uvicorn)
+│  Handles REST + WebSocket  │
+├────────────────────────────┤
+│  Recording Thread          │  ← Audio capture + Whisper inference
+│  One at a time             │
+├────────────────────────────┤
+│  SLM Thread                │  ← CTranslate2 text refinement
+│  Locked (no concurrent)    │
+└────────────────────────────┘
+```
 
 ### Thread Safety Rules
 
-1. **Never block the Qt main thread**
-2. **Never share mutable state across threads**
-3. **All cross-thread communication via `pyqtSignal`**
-
-### Signal-Based Communication
-
-```mermaid
-sequenceDiagram
-    participant BG as Background Thread
-    participant SIG as Qt Signal
-    participant MT as Main Thread
-    participant UI as UI Component
-
-    BG->>SIG: emit(data)
-    SIG->>MT: Queued Connection
-    MT->>UI: Update widget
-```
+| Rule | Rationale |
+|------|-----------|
+| No blocking on the UI thread | pywebview shares the OS event loop — blocking it freezes the window |
+| No blocking in `async def` API routes | Litestar uses asyncio — blocking stalls all other requests |
+| SLM inference uses a lock | CTranslate2 Generator is not thread-safe for concurrent calls |
+| ASR model loaded once | Whisper model is initialized at startup and reused — no repeated loading |
+| Database writes use `write_lock` | SQLite WAL mode handles concurrent reads, but writes are serialized |
 
 ---
 
-## Configuration
+## API Layer
 
-### ConfigManager
+The backend exposes a Litestar REST + WebSocket API. The frontend treats it as a remote service, even though everything runs locally.
 
-**Location:** `src/core/config_manager.py`
+### Route Groups
 
-**Pattern:** Singleton with schema validation
+| Module | Prefix | Purpose |
+|--------|--------|---------|
+| `src/api/transcripts.py` | `/api/transcripts` | CRUD, search, refinement, batch operations |
+| `src/api/tags.py` | `/api/tags` | Tag CRUD and assignment |
+| `src/api/system.py` | `/api/` | Config, engine control, models, health, window, import/export |
 
-**Schema:** `src/config_schema.yaml`
+### WebSocket Events
 
-### Access Pattern
+The WebSocket at `/ws` broadcasts events from the `EventBus` to all connected clients. Events include:
 
-```python
-# Read
-value = ConfigManager.get_config_value("section", "key")
+| Event | Payload | Trigger |
+|-------|---------|---------|
+| `recording_started` | session info | Recording begins |
+| `transcription_complete` | transcript data | ASR finishes |
+| `refinement_complete` | transcript ID, refined text | SLM finishes |
+| `bulk_refinement_progress` | completed/failed/total | Batch refinement update |
+| `config_updated` | full settings | Settings changed |
+| `download_progress` | status, percent, message | Model downloading |
+| `transcript_deleted` | transcript ID | Deletion |
+| `tags_updated` | tag list | Tag CRUD |
 
-# Write
-ConfigManager.set_config_value("section", "key", new_value)
+---
 
-# Listen for changes
-config_manager.config_changed.connect(handler)
-```
+## Service Layer
+
+Services in `src/services/` encapsulate business logic. They are stateless (aside from loaded models) and never import from `src/api/`.
+
+| Service | File | Purpose |
+|---------|------|---------|
+| `TranscriptionService` | `transcription_service.py` | Whisper ASR inference, model management |
+| `SLMRuntime` | `slm_runtime.py` | CTranslate2 Generator lifecycle, text generation |
+| `AudioService` | `audio_service.py` | Audio capture coordination, device management |
+| `AudioPipeline` | `audio_pipeline.py` | Recording pipeline (capture → VAD → buffer) |
+| `AudioCache` | `audio_cache.py` | WAV file caching for retranscription |
+| `AudioSpool` | `audio_spool.py` | Crash-resilient PCM spool for recording safety |
+
+### Service Isolation Invariant
+
+> **Services MUST NOT import from `src/api/`.** The API layer dispatches intents and reads data — it never reaches into service internals.
+
+---
+
+## See Also
+
+- [Data and Persistence](Data-and-Persistence) — Database schema and access patterns
+- [Refinement System](Refinement-System) — SLM architecture details
+- [UI Views Overview](UI-Views-Overview) — Frontend component architecture

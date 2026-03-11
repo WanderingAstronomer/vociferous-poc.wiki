@@ -1,141 +1,189 @@
 # Data and Persistence
 
-This page documents the database layer, ORM models, data transfer objects, and persistence patterns used in Vociferous.
+This page documents the database layer, schema, search infrastructure, and data access patterns.
 
 ---
 
 ## Overview
 
-Vociferous uses **SQLAlchemy 2.0+** with SQLite for persistent storage of transcripts, projects, and configuration.
+Vociferous uses **raw SQLite** (no ORM) with WAL mode for concurrent read access. The database is managed by `TranscriptDB` (`src/database/db.py`), which provides a clean API for all operations.
 
 ### Database Location
 
-```
-~/.config/vociferous/vociferous.db
-```
+| Platform | Path |
+|----------|------|
+| Linux | `~/.local/share/vociferous/vociferous.db` |
+| macOS | `~/Library/Application Support/vociferous/vociferous.db` |
+| Windows | `%LOCALAPPDATA%\vociferous\vociferous.db` |
 
-### Key Files
-
-| File | Purpose |
-|------|---------|
-| `src/database/models.py` | SQLAlchemy ORM models |
-| `src/database/dtos.py` | Data Transfer Objects |
-| `src/database/history_manager.py` | Repository facade |
-| `src/database/signal_bridge.py` | Change notification |
-| `src/database/events.py` | Event types |
+Override with `VOCIFEROUS_DATA_DIR` environment variable.
 
 ---
 
-## Database Schema
+## Schema
 
-### Transcript
+### Transcripts
 
-The primary entity representing a transcribed recording.
+The primary entity. Each row represents one recording session or imported audio file.
 
-```python
-class Transcript(Base):
-    __tablename__ = "transcripts"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    raw_text: Mapped[str] = mapped_column(String, nullable=False)
-    normalized_text: Mapped[str] = mapped_column(String, nullable=False)
-    timestamp: Mapped[str] = mapped_column(String, unique=True, nullable=False, index=True)
-    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
-    speech_duration_ms: Mapped[int] = mapped_column(Integer, default=0)
-    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"))
-    
-    # Relationships
-    project: Mapped["Project"] = relationship(back_populates="transcripts")
-    variants: Mapped[list["TranscriptVariant"]] = relationship(back_populates="transcript")
+```sql
+CREATE TABLE transcripts (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp       TEXT    UNIQUE NOT NULL,
+    raw_text        TEXT    NOT NULL,
+    normalized_text TEXT    NOT NULL,
+    display_name    TEXT,
+    duration_ms          INTEGER DEFAULT 0,
+    speech_duration_ms   INTEGER DEFAULT 0,
+    transcription_time_ms INTEGER DEFAULT 0,
+    refinement_time_ms   INTEGER DEFAULT 0,
+    created_at      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f', 'now')),
+    include_in_analytics INTEGER NOT NULL DEFAULT 1,
+    has_audio_cached     INTEGER NOT NULL DEFAULT 0,
+    is_protected         INTEGER NOT NULL DEFAULT 0
+);
 ```
 
-### Dual-Text Invariant
+#### Column Reference
 
-> **CRITICAL:** Each transcript maintains two distinct text representations:
-> - **`raw_text`** — Immutable verbatim Whisper output. NEVER modified after creation.
-> - **`normalized_text`** — Mutable user-facing text. May be edited, refined, or regenerated.
+| Column | Purpose |
+|--------|---------|
+| `raw_text` | **Immutable** verbatim Whisper output. Never modified after creation. |
+| `normalized_text` | Mutable user-facing text. Updated by edits and refinement. |
+| `display_name` | Optional user-provided or SLM-generated title. |
+| `duration_ms` | Total recording duration (wall clock). |
+| `speech_duration_ms` | VAD-detected speech time (excludes silence). |
+| `transcription_time_ms` | Whisper inference wall-clock time. |
+| `refinement_time_ms` | SLM refinement wall-clock time. |
+| `include_in_analytics` | Whether this transcript counts toward usage stats. |
+| `has_audio_cached` | Whether a WAV file exists in the audio cache. |
+| `is_protected` | Prevents accidental deletion. |
 
-This separation preserves the original transcription while allowing user modifications.
+### Tags
 
-### Project
+User-created and system tags for organizing transcripts.
 
-Grouping for transcripts.
-
-```python
-class Project(Base):
-    __tablename__ = "projects"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    name: Mapped[str] = mapped_column(String, nullable=False)
-    color: Mapped[str | None] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
-
-    transcripts: Mapped[list["Transcript"]] = relationship(back_populates="project")
+```sql
+CREATE TABLE tags (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT    NOT NULL,
+    color      TEXT,
+    is_system  INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f', 'now'))
+);
 ```
+
+The `is_system` flag marks built-in tags (e.g., `Prompt` — used for storing saved refinement prompts).
+
+### Transcript-Tag Junction
+
+```sql
+CREATE TABLE transcript_tags (
+    transcript_id INTEGER NOT NULL REFERENCES transcripts(id) ON DELETE CASCADE,
+    tag_id        INTEGER NOT NULL REFERENCES tags(id)        ON DELETE CASCADE,
+    UNIQUE(transcript_id, tag_id)
+);
+```
+
+### Full-Text Search (FTS5)
+
+```sql
+CREATE VIRTUAL TABLE transcripts_fts USING fts5(
+    content=transcripts,
+    content_rowid=id,
+    raw_text,
+    normalized_text
+);
+```
+
+FTS5 indexes are kept in sync via triggers on INSERT, UPDATE, and DELETE. Search queries use prefix matching — each search term is wrapped as `"term"*` for partial-word matching.
 
 ---
 
-## Data Transfer Objects
+## Immutability Model
 
-DTOs are immutable, slotted dataclasses used for passing data to the UI layer.
+> **`raw_text` is NEVER overwritten.** It preserves the original ASR output for the lifetime of the transcript.
 
-### HistoryEntry
+- **Edits** update `normalized_text` only
+- **Refinement** updates `normalized_text` with the SLM output
+- **Revert-to-raw** copies `raw_text` back into `normalized_text`
+- The original transcription is always recoverable
 
-```python
-@dataclass(slots=True)
-class HistoryEntry:
-    timestamp: str               # ISO 8601 String
-    text: str                    # normalized_text for display
-    duration_ms: int
-    display_name: str | None
-    speech_duration_ms: int
-    project_id: int | None
-    project_name: str | None
-    id: int | None
-```
+This is a hard invariant validated by contract tests.
 
 ---
 
-## HistoryManager
+## TranscriptDB
 
-The `HistoryManager` is the **repository facade** providing a clean API for all database operations.
-
-### Location
-
-`src/database/history_manager.py`
+The `TranscriptDB` class (`src/database/db.py`) is the **sole database access point**. All reads and writes go through it.
 
 ### Key Methods
 
 | Method | Purpose |
 |--------|---------|
-| `add_transcript(raw_text, ...)` | Create new transcript |
-| `get_entry(id)` | Retrieve single entry |
-| `get_all_entries()` | List all entries |
-| `update_normalized_text(id, text)` | Edit transcript |
-| `delete_transcript(id)` | Remove transcript |
-| `get_lifetime_metrics()` | Aggregate statistics |
-| `export_to_csv(path)` | Export all data |
+| `add_transcript(...)` | Insert new transcript + FTS index |
+| `get_transcript(id)` | Retrieve single transcript by ID |
+| `get_transcripts(limit, offset, sort_by, sort_dir, tag_ids, tag_mode)` | Paginated, sorted, filtered listing |
+| `search_transcripts(query, limit, offset)` | FTS5 full-text search |
+| `update_normalized_text(id, text)` | Edit transcript text |
+| `update_display_name(id, name)` | Rename transcript |
+| `update_refinement_time(id, ms)` | Store SLM processing time |
+| `delete_transcript(id)` | Remove transcript + cascade tags |
+| `batch_delete(ids)` | Bulk removal |
+| `get_all_tags()` | List all tags |
+| `create_tag(name, color)` | Create new tag |
+| `assign_tags(transcript_id, tag_ids)` | Set exact tag set |
+| `batch_toggle_tag(transcript_ids, tag_id, action)` | Add/remove tag from multiple transcripts |
+| `count()` | Total transcript count |
 
-### Invariant
+### Thread Safety
 
-> **UI code MUST NOT execute raw SQL.** All database access goes through `HistoryManager`.
+- **Reads** are concurrent (SQLite WAL mode)
+- **Writes** are serialized via a `threading.Lock` (`write_lock`)
+- The database connection uses `check_same_thread=False` for cross-thread access
 
 ---
 
-## Signal Bridge
+## Migrations
 
-The `DatabaseSignalBridge` provides real-time change notifications to UI components via PyQt signals.
+Schema evolution is handled by `src/database/migrations.py`. Migrations are ordered functions registered in a `MIGRATIONS` list.
 
-### Location
+The current schema version is **10**.
 
-`src/database/signal_bridge.py`
+| Version | Migration | Description |
+|---------|-----------|-------------|
+| 1 | Initial | Base schema |
+| 2 | Display name | Add `display_name` column |
+| 3 | FTS5 | Create full-text search virtual table |
+| ... | ... | ... |
+| 8 | Tags | Create tags table, transcript_tags junction, system Prompt tag |
+| 9 | Analytics | Add `include_in_analytics`, `has_audio_cached`, `is_protected` |
+| 10 | Processing timing | Add `transcription_time_ms`, `refinement_time_ms` |
 
-### EntityChange
+Migrations run automatically on startup. Each one checks `PRAGMA user_version` and applies only if needed.
 
-```python
-@dataclass
-class EntityChange:
-    entity_type: str          # "transcription", "project"
-    action: ChangeAction      # CREATED, UPDATED, DELETED
-    ids: list[int]            # Affected entity IDs
-```
+---
+
+## Audio Cache
+
+Recorded audio is cached as 16 kHz mono WAV files in `~/.cache/vociferous/audio_cache/`.
+
+| Aspect | Detail |
+|--------|--------|
+| Format | 16 kHz, mono, int16 WAV |
+| Naming | `<transcript_id>.wav` |
+| TTL | Configurable via `audio_cache_minutes` setting |
+| Purpose | Enables retranscription with different models |
+| Indicator | `has_audio_cached` flag on transcript |
+
+### Audio Spool
+
+During recording, raw PCM data is continuously written to `~/.cache/vociferous/audio_spool/` as a crash-safety measure. If the application crashes mid-recording, the spool can be recovered on next startup.
+
+---
+
+## See Also
+
+- [Architecture](Architecture) — How the DB fits into the system
+- [View: Transcripts](View-Transcripts) — Transcript browsing and search UI
+- [Refinement System](Refinement-System) — How refinement updates normalized_text

@@ -1,72 +1,168 @@
-# System: Refinement Engine
+# Refinement System
 
-The **Refinement Engine** is an intelligent post-processing subsystem that transforms raw, verbatim transcription into polished, formatted text. It leverages Small Language Models (SLMs) running locally to understand intent, correct grammar, and apply structural formatting without sacrificing privacy.
+The **Refinement System** is an offline post-processing subsystem that transforms raw Whisper transcription into polished, formatted text using Small Language Models (SLMs) running locally.
 
-<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/refinement_view.png" alt="Refinement View" width="800" />
+<img src="images/refinement_view.png" alt="Refinement View" width="800" />
+
+---
 
 ## Architecture
 
-The engine is built on high-performance inference libraries optimized for consumer hardware.
+### Core Components
 
-*   **Core Engine**: [CTranslate2](https://github.com/OpenNMT/CTranslate2) (C++ inference engine).
-*   **Model Architecture**: Qwen-based (default `qwen4b`) quantized to **Int8** or **Int8_Float16**.
-*   **Tokenizer**: HuggingFace `tokenizers`.
-*   **Service Layer**: `SLMService` running in a background thread to prevent UI blocking.
+| Component | File | Purpose |
+|-----------|------|---------|
+| `SLMRuntime` | `src/services/slm_runtime.py` | CTranslate2 Generator lifecycle, model loading, text generation |
+| `RefinementEngine` | `src/refinement/engine.py` | Orchestrates prompt building + SLM inference |
+| `PromptBuilder` | `src/refinement/prompt_builder.py` | Constructs ChatML prompts with level-specific examples |
+| `RefinementHandlers` | `src/core/handlers/refinement_handlers.py` | Intent handlers for single and bulk refinement |
 
-### Performance Optimization
-*   **Dynamic Padding**: Output token limits are calculated dynamically based on input length (`input * 0.5 + 150`), capped at 16k tokens, ensuring efficient GPU usage.
-*   **Compute Types**: Automatically selects `int8_float16` for CUDA (using Tensor Cores) and `int8` for CPU.
+### Inference Stack
+
+- **Engine**: [CTranslate2](https://github.com/OpenNMT/CTranslate2) (C++ inference engine)
+- **Model Family**: Qwen-based SLMs quantized to Int8
+- **Tokenizer**: HuggingFace `tokenizers` library
+- **Thread**: Dedicated background thread with a lock to prevent concurrent inference
+
+### Performance
+
+- **Dynamic token limits**: Output tokens calculated from input length (`input * 0.5 + 150`), capped at 16k
+- **Compute types**: `int8_float16` on CUDA (leverages Tensor Cores), `int8` on CPU
+- **GPU layers**: Configurable via `n_gpu_layers` setting (-1 = full GPU, 0 = CPU only)
 
 ---
 
 ## Refinement Levels
 
-The system offers 5 distinct levels of intervention, defined by specific few-shot examples injected into the prompt context.
+Five levels of intervention, each with distinct prompting strategies and few-shot examples:
 
-### Level 0: Literal (Format Only)
-*   **Goal**: Fix typos and capitalization ONLY.
-*   **Touch**: Minimal. Preserves stutters ("um", "uh") and original phrasing exactly.
-*   **Use Case**: Verbatim logging, legal transcription.
+### Level 1: Literal (Format Only)
 
-### Level 1: Structural (Default)
-*   **Goal**: Readable but faithful.
-*   **Touch**: Removes dysfluencies (stutters, false starts). Fixes basic punctuation.
-*   **Invariant**: Does NOT change the words used, only the flow.
+- **Goal**: Fix capitalization and basic typos only
+- **Touch**: Minimal — preserves stutters, filler words, and original phrasing
+- **Use case**: Verbatim logging, legal transcription
 
-### Level 2: Neutral
-*   **Goal**: Standard written English.
-*   **Touch**: Smooths out run-on sentences. Corrects grammatical errors.
-*   **Use Case**: Email drafts, casual notes.
+### Level 2: Structural (Default)
 
-### Level 3: Intent
-*   **Goal**: Professional polish.
-*   **Touch**: High. Rephrases awkward constructions for clarity. Prioritizes the *intent* of the user over the specific syntax used.
-*   **Use Case**: Documentation, formal requests.
+- **Goal**: Readable but faithful
+- **Touch**: Removes dysfluencies (um, uh, false starts). Fixes punctuation
+- **Invariant**: Does NOT change the words used, only the flow
 
-### Level 4: Overkill (Academic/Formal)
-*   **Goal**: Maximum density and sophistication.
-*   **Touch**: Extreme. Expands vocabulary, structures complex arguments, and adopts a formal tone.
-*   **Use Case**: Papers, technical writing, "consultant speak".
+### Level 3: Neutral
+
+- **Goal**: Standard written English
+- **Touch**: Smooths run-on sentences. Corrects grammar
+- **Use case**: Email drafts, casual notes
+
+### Level 4: Intent
+
+- **Goal**: Professional polish
+- **Touch**: High — rephrases for clarity, prioritizes user's intent over exact syntax
+- **Use case**: Documentation, formal communication
+
+### Level 5: Overkill (Academic/Formal)
+
+- **Goal**: Maximum density and sophistication
+- **Touch**: Extreme — vocabulary expansion, complex sentence structures, formal tone
+- **Use case**: Papers, technical writing
 
 ---
 
-## Technical Implementation
+## Prompt Construction
 
-### Chain-of-Thought ("Thinking")
-The engine supports **Reasoning Models**. Output is parsed to separate internal monologue from the final result.
-*   **Tag Parsing**: Detects and extracts content within `<think>...</think>` blocks.
-*   **Usage**: Prevents reasoning traces from polluting the user's transcript while allowing the model to "plan" its edits.
+Prompts use **ChatML** format with a strict template:
 
-### Prompt Strategy
-Prompts are constructed using the **ChatML** format (or Llama 3 equivalent) with a strict template:
+1. **System prompt**: Identity, global rules, and level-specific behavior instructions
+2. **Few-shot examples**: 1–2 Input → Output pairs demonstrating the selected level
+3. **User input**: Wrapped in `<<<BEGIN TRANSCRIPT>>>` delimiters to prevent injection
 
-1.  **System Prompt**: Identity and global invariants.
-2.  **Few-Shot Examples**: 1-2 examples of Input -> Output behavior specific to the selected Level.
-3.  **User Input**: Wrapper in `<<<BEGIN TRANSCRIPT>>>` delimiters to prevent instruction injection attacks.
+### Custom Instructions
 
-### Lifecycle Management
-The `SLMService` handles the complex provisioning lifecycle:
-1.  **Check Resources**: Verifies disk space and existing artifacts.
-2.  **Download**: Fetches model snapshots from **HuggingFace** or **ModelScope**.
-3.  **Conversion**: Automatically converts generic PyTorch checkpoints to CTranslate2 binary format using `ct2-transformers-converter`.
-4.  **Loading**: Warms up the engine on the selected device (CPU/GPU).
+Users can provide free-form instructions that are appended to the system prompt. Examples:
+- "Make it bullet points"
+- "This is a technical document about Python"
+- "Keep it under 100 words"
+
+### Saved Prompt Templates
+
+Refinement prompts can be saved as regular transcripts tagged with the system `Prompt` tag. These appear in the RefineView dropdown for reuse.
+
+---
+
+## Chain-of-Thought Parsing
+
+The system supports **reasoning models** that produce internal monologue:
+
+- Detects and strips `<think>...</think>` blocks from output
+- Reasoning traces are discarded — only the final refined text is kept
+- Prevents model "thinking out loud" from polluting the user's transcript
+
+---
+
+## Single vs. Bulk Refinement
+
+### Single Refinement
+
+1. User navigates to RefineView with a transcript loaded
+2. Selects refinement level and optional custom instructions
+3. Clicks Refine → `RefineTranscriptIntent` dispatched
+4. Handler calls `RefinementEngine` → SLM inference runs on background thread
+5. Result displayed with diff view (original vs. refined)
+6. User clicks Accept → `CommitRefinementIntent` saves to `normalized_text`
+
+### Bulk Refinement
+
+1. User selects multiple transcripts in TranscriptsView
+2. Clicks Bulk Refine → `BulkRefineTranscriptsIntent` dispatched
+3. Handler processes transcripts sequentially (one at a time)
+4. Progress events broadcast via WebSocket (`bulk_refinement_progress`)
+5. Each result is auto-committed on success
+6. Cancellable between transcript boundaries via `CancelBulkRefinementIntent`
+
+---
+
+## Model Provisioning
+
+Models are downloaded from HuggingFace Hub to `~/.cache/vociferous/models/`.
+
+### Available Model Types
+
+| Type | Default | Format |
+|------|---------|--------|
+| **ASR** (Whisper) | `large-v3-turbo-int8` | CTranslate2 directory |
+| **SLM** (Qwen3) | `qwen14b` | CTranslate2 directory |
+| **VAD** (Silero) | `silero_vad.onnx` | Single ONNX file |
+
+### Download Methods
+
+1. **CLI**: `make provision` (runs `scripts/provision_models.py`)
+2. **Settings UI**: Model cards with download buttons in Speech Recognition tab
+3. **Progress**: Streamed via WebSocket `download_progress` events
+
+### Model Lifecycle
+
+1. **Download**: HuggingFace `snapshot_download()` with integrity verification
+2. **Loading**: CTranslate2 model loaded into GPU/CPU memory at startup
+3. **Hot reload**: `RestartEngineIntent` unloads and reloads with new settings
+4. **Sharing**: ASR and SLM use the same CTranslate2 runtime but separate model instances
+
+---
+
+## Processing Performance Tracking
+
+Both transcription and refinement wall-clock times are measured and persisted:
+
+| Metric | Column | Source |
+|--------|--------|--------|
+| ASR inference time | `transcription_time_ms` | `time.perf_counter()` around Whisper call |
+| SLM refinement time | `refinement_time_ms` | `time.monotonic()` around Generator call |
+
+These feed into the [UserView](View-User) analytics: transcription speed multiplier (Nx realtime), refinement throughput (WPM), and estimated editing time saved.
+
+---
+
+## See Also
+
+- [Architecture](Architecture) — How refinement fits into the intent pattern
+- [View: Refine](View-Refine) — The refinement UI
+- [Data and Persistence](Data-and-Persistence) — How refined text is stored

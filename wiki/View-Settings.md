@@ -1,129 +1,110 @@
-# Settings View
+# View: Settings
 
-The Settings View is the sole surface for mutating persistent application configuration.
+The **SettingsView** is a tabbed configuration hub for all application settings — speech recognition, recording behavior, refinement, appearance, and system maintenance.
 
----
-
-## Overview
-
-The Settings View allows users to:
-- Configure the Whisper ASR engine (Model, Device, Compute Type)
-- Set up Recording behaviors (Hotkeys, Toggle vs Push-to-Talk)
-- Customize Visualization feedback
-- Enable and configure AI Grammar Refinement
-- Calibrate the voice visualizer
-- Manage History and Application state
-
-<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/settings_view.png" alt="Settings View" width="800" />
+<!-- No screenshot currently available for Settings -->
 
 ---
 
-## Location
+## Tab Structure
 
-`src/ui/views/settings_view.py`
-
-**View ID:** `VIEW_SETTINGS` = `"settings"`
-
----
-
-## Configuration Sections
-
-The view is organized into card-based sections:
-
-### 1. Whisper ASR Settings
-Configuration for the core transcription engine.
-
-| Setting | Type | Options |
-|---------|------|---------|
-| **Whisper Architecture** | Dropdown | `tiny`, `base`, `small`, `medium`, `large-v3` (Shows estimated VRAM usage) |
-| **Device** | Dropdown | `cuda` (if available), `cpu` |
-| **Compute Type** | Dropdown | `float16`, `int8_float16`, `int8` (Filtered by device) |
-| **Language** | Text Field | ISO-639-1 Code (e.g., `en`, `fr`) or auto |
-
-### 2. Recording
-Controls how audio is captured.
-
-| Setting | Type | Description |
-|---------|------|-------------|
-| **Activation Key** | HotkeyWidget | Global hotkey to start/stop recording (e.g., `Super+Shift+V`) |
-| **Recording Mode** | Dropdown | `Toggle` (Press to start/stop) or `Talk` (Hold to Record) |
-
-### 3. Visualization
-Customizes the real-time audio visualizer in the Transcribe View.
-
-| Setting | Type | Options |
-|---------|------|---------|
-| **Spectrum Type** | Dropdown | `Bar`, `Line`, `Wave` |
-
-### 4. Output & Processing
-Post-transcription text handling.
-
-| Setting | Type | Description |
-|---------|------|-------------|
-| **Add Trailing Space** | ToggleSwitch | Appends a space after transcription for seamless dictation flow. |
-| **Grammar Refinement** | ToggleSwitch | Enables SLM-based text post-processing. |
-| **Refinement Model** | Dropdown | Selects the SLM to use (e.g., `Qwen2.5-1.5B`, `Qwen3-4B`). *Visible only when enabled.* |
-
-### 5. Voice Calibration
-A dedicated tool to tune the visualizer's sensitivity to your specific voice pitch and volume.
-
-**Features:**
-- **Calibration Run:** Records a sample of your speech while reading a prompt.
-- **Analysis:** Calculates Fundamental Frequency and Mean Frequency.
-- **Persistence:** Save calibration data to `voice_calibration` config section.
+| Tab | Icon | ID | Content |
+|-----|------|----|---------|
+| **Speech Recognition** | Cpu | `asr` | ASR model selection and download |
+| **Recording** | Mic | `recording` | Hotkey, recording mode, audio cache |
+| **Output** | Sliders | `output` | SLM model, refinement settings |
+| **Appearance** | Eye | `appearance` | UI scale, user name, display preferences |
+| **Maintenance** | RotateCcw | `maintenance` | Engine restart, data management |
 
 ---
 
-## Controls
+## Speech Recognition Tab
 
-### History Controls
-*Located below main settings.*
+Managed by the `AsrModelCard` component.
 
-*   **Export History:** Export all transcriptions to a JSON file.
-*   **Clear All History:** Permanently delete all local database records.
+| Setting | Description |
+|---------|-------------|
+| **ASR Model** | Select from available Whisper models (tiny, base, small, medium, large-v3) |
+| **Download** | Download button appears for models not yet on disk; progress shown via WebSocket |
+| **GPU Layers** | Number of model layers to offload to GPU (if CUDA available) |
 
-### Application Controls
-*   **Restart Application:** Reloads the entire application state.
-*   **Exit:** Quits Vociferous.
-
----
-
-## Capabilities
-
-The Settings View is **configuration-only** and does not support standard item actions (Edit, Delete, Refine).
-
-| Capability | Supported |
-|------------|-----------|
-| `can_edit` | No |
-| `can_delete` | No |
-| `can_refine` | No |
-| `can_copy` | No |
+Models are downloaded to `~/.cache/vociferous/models/` and provisioned via the model registry. Changing the model triggers an engine restart.
 
 ---
 
-## Custom Widgets
+## Recording Tab
 
-### HotkeyWidget
-Captures global key combinations.
-*   **Interaction:** Click to focus, press keys to bind.
-*   **Validation:** Requires a modifier key (Ctrl, Alt, Super/Meta).
+| Setting | Control | Default | Description |
+|---------|---------|---------|-------------|
+| **Activation Key** | `KeyBindCapture` | — | Global hotkey for start/stop recording. Works system-wide. |
+| **Recording Mode** | Dropdown | Press to Toggle | `press_to_toggle` (press once to start, again to stop) or `hold_to_record` (hold key to record, release to stop) |
+| **Audio Cache (minutes)** | Stepper (±15) | 60 | How long to keep raw audio on disk. Range: 0–480. Set to 0 to disable caching. |
 
-### ToggleSwitch
-A modern, animated boolean toggle used for "Enable Refinement" and "Trailing Space".
+### Hotkey Capture
+
+Click "Set Key" to open the capture modal. Press the desired key combination — it's captured via the platform's input backend (evdev on Linux, pynput on macOS/Windows). The hotkey works even when Vociferous is in the background.
 
 ---
 
-## Validation Logic
+## Output Tab
 
-The view implements real-time validation:
-*   **Device Checks:** Checks for CUDA availability (`ctranslate2.get_cuda_device_count()`).
-*   **Compute Type Filtering:** Hides `float16` if running on CPU (as it's slow/unsupported).
-*   **Model VRAM Estimates:** Displays required memory next to model names.
+Managed by the `OutputCard` component. Controls the SLM refinement pipeline.
+
+| Setting | Description |
+|---------|-------------|
+| **Refinement Enabled** | Master toggle for the refinement feature. Hides RefineView from navigation when disabled. |
+| **SLM Model** | Select from available language models. Download button for models not on disk. |
+| **Auto-Refine** | Automatically refine new transcriptions (no user interaction required) |
+| **Default Refinement Level** | 1–5 scale (see [Refinement System](Refinement-System)) |
+
+---
+
+## Appearance Tab
+
+| Setting | Control | Default | Description |
+|---------|---------|---------|-------------|
+| **UI Scale** | Dropdown | 100% | Scale the entire interface (100–200%, useful for high-DPI) |
+| **Your Name** | Text input | (empty) | Optional. Shown in TranscribeView greeting and UserView title |
+| **Typing Speed (WPM)** | Number input | 40 | Your manual typing speed. Used to calculate "Time Saved" on the dashboard |
+| **Markdown in Editor** | Toggle | Off | Render transcript text as formatted markdown in EditView by default |
+
+---
+
+## Maintenance Tab
+
+Managed by the `MaintenanceCard` component.
+
+| Action | Description |
+|--------|-------------|
+| **Restart Engine** | Restart ASR and SLM services without restarting the app |
+| **Model Management** | View downloaded models, free disk space |
+| **Health Info** | GPU status, transcript count, application version |
+| **Clear Data** | Nuclear options for data cleanup |
+| **Export All** | Bulk export of all transcripts |
+
+---
+
+## Save Behavior
+
+- **Dirty tracking** — Changes are tracked against the original loaded config
+- **Save bar** appears at the bottom when changes are pending
+- **Revert** — Discard all unsaved changes
+- **Save Settings** — Validates and writes all changes to the backend via `updateConfig()`
+- Tooltip hint: "Hover over a setting label for more information"
+
+---
+
+## WebSocket Events
+
+| Event | Effect |
+|-------|--------|
+| `download_progress` | Update model download progress; refresh model list on completion |
+| `engine_status` | Show "Engine restarted" or error message |
 
 ---
 
 ## See Also
 
-- [Architecture](Architecture) — ConfigManager details
-- [Refinement System](Refinement-System) — SLM details
-- [View-Transcribe](View-Transcribe) — Visualizer usage
+- [Getting Started](Getting-Started) — Initial setup and first configuration
+- [Refinement System](Refinement-System) — SLM refinement details
+- [Architecture](Architecture) — Settings persistence and config system

@@ -1,81 +1,122 @@
 # View: Transcribe
 
-The **Transcribe View** is the primary operational surface of Vociferous. It remains in focus during active dictation, recording, and immediate post-processing. It is designed as a state-driven workspace that adapts to the current phase of the transcription lifecycle.
+The **TranscribeView** is Vociferous's primary workspace — where recordings happen, transcriptions land, and quick edits begin. It's the default view on launch.
 
-<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/transcribe_view.png" alt="Transcribe View - Idle State" width="800" />
-
-## Component Hierarchy
-
-The view is composed of the following hierarchical components, managed by the `MainWorkspace`:
-
-1.  **Workspace Header**: displays the current mode (Idle, Recording, Viewing) and the Message of the Day (MOTD).
-2.  **Transcript Metrics**: (Hidden during recording) Displays word count, audio duration, and speech duration.
-3.  **Content Panel**: The central flexible area that hosts:
-    *   **Live Visualizer**: Real-time waveform and spectrum display during recording.
-    *   **Transcript Editor**: A read-only or editable text surface for the resulting text.
-4.  **Batch Status Footer**: Shows background processing status at the bottom of the screen.
+![Transcribe View](images/transcribe_view-idle.png)
 
 ---
 
-## Workspace States
+## State Machine
 
-The view implements a strict state machine (`WorkspaceState`) that dictates UI behavior and available capabilities.
+The view drives a six-state workflow:
 
-### 1. IDLE
-*   **Visuals**: Grey/Neutral accents. Displays a welcome greeting or "Ready to Record" message.
-*   **Behavior**: Passive. Waiting for user input.
-*   **Actions**: `Start Recording` is available.
+```
+IDLE → RECORDING → TRANSCRIBING → READY → VIEWING → EDITING
+```
 
-### 2. RECORDING
-*   **Visuals**: **Red/Active** styling.
-*   **Content**: Shows the real-time audio visualizer and live partial transcription text (if supported by the model).
-*   **Actions**:
-    *   `Stop Recording`: Finalizes the audio and begins transcription.
-    *   `Cancel Recording`: Discards the current buffer immediately.
-
-<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/transcribe_view-active_recording.png" alt="Transcribe View - Active Recording" width="800" />
-
-### 3. TRANSCRIBING
-*   **Visuals**: **Amber/Busy** styling.
-*   **Content**: Displays a "Transcribing..." loading state or spinner.
-*   **Actions**: Locked. User must wait for the engine to return text.
-
-### 4. READY (Viewing)
-*   **Visuals**: **Green/Success** styling.
-*   **Content**: Displays the final `normalized_text` from the transcription engine.
-*   **Metrics**: Visible. Shows Word Count, Total Duration, and Speech Duration.
-*   **Actions**:
-    *   `Copy`: Copy text to clipboard.
-    *   `Edit`: Enter editing mode.
-    *   `Refine`: Send text to the Refinement Engine (if enabled).
-    *   `Delete`: Discard this transcript.
-    *   `Start Recording`: Auto-archives current text and starts new session.
-
-### 5. EDITING
-*   **Visuals**: **Blue/Focus** styling.
-*   **Content**: Text area becomes writable.
-*   **Actions**:
-    *   `Save`: Commit changes to `normalized_text`.
-    *   `Discard`: Revert to the version before editing started.
+| State | Trigger | UI |
+|-------|---------|-----|
+| **Idle** | App startup / transcript cleared | Greeting, recent sessions, session stats |
+| **Recording** | Hotkey or mic button | Pulsing blob, elapsed timer, audio level bar |
+| **Transcribing** | Recording stopped | Spinner with "Processing audio…" |
+| **Ready** | `transcription_complete` event | Full transcript with action buttons |
+| **Viewing** | Selected from recent sessions list | Transcript display (read-only) |
+| **Editing** | Click "Edit" on a ready transcript | Textarea with save/discard |
 
 ---
 
-## Capabilities & Interaction
+## Idle State
 
-The view exposes its capabilities to the main application controller via the `Capabilities` contract. These capabilities update dynamically based on the state:
+When no recording or transcript is active:
 
-| Action | IDLE | RECORDING | TRANSCRIBING | READY | EDITING |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Start** | ✅ | ❌ | ❌ | ✅ | ❌ |
-| **Stop** | ❌ | ✅ | ❌ | ❌ | ❌ |
-| **Cancel** | ❌ | ✅ | ❌ | ❌ | ❌ |
-| **Copy** | ❌ | ❌ | ❌ | ✅ | ❌ |
-| **Edit** | ❌ | ❌ | ❌ | ✅ | ❌ |
-| **Refine** | ❌ | ❌ | ❌ | ✅ | ❌ |
-| **Save** | ❌ | ❌ | ❌ | ❌ | ✅ |
-| **Discard** | ❌ | ❌ | ❌ | ❌ | ✅ |
+- **Greeting** — Time-of-day greeting ("Good morning", "Good afternoon", "Good evening"), personalized with the user's name if configured
+- **SLM Insight** — An AI-generated observation displayed as the Message of the Day
+- **Recent Sessions** — Clickable list of recent transcripts for quick access
+- **Activity Heatmap** — Visual calendar of recording activity (shown when session count > 0)
+- **Session Stats** — Today's word count, session count, and average WPM
 
-### Visual Feedback
-The `ContentPanel` uses dynamic Qt profiling to paint its background based on state properties:
-*   `property="recording"`: Triggers active recording styles.
-*   `property="editing"`: Triggers focus styles for text manipulation.
+## Recording State
+
+![Active Recording](images/transcribe_view-recording.png)
+
+- **RecordingPulse** — Audio-reactive blob animation (10-point Catmull-Rom spline with 280ms retarget) that responds to real-time voice activity via `audio_level` WebSocket events
+- **Elapsed Timer** — Updated every second
+- **Controls** — Stop (finalize) or Cancel (discard without transcribing)
+
+Recording is triggered by either clicking the mic button or pressing the configured global hotkey. The hotkey works system-wide — even when Vociferous is in the background.
+
+## Transcribing State
+
+After recording stops, ASR inference runs on a dedicated background thread. The UI shows a spinner. The `transcription_complete` WebSocket event signals completion.
+
+## Ready / Viewing State
+
+The completed transcript is displayed with:
+
+- **Title** — Auto-generated from content (editable)
+- **Metadata** — Duration, word count, timestamp
+- **Tag Bar** — Quick-tag assignment (session tags are remembered in localStorage)
+- **Action Buttons**:
+  - **Copy** — Copy to clipboard
+  - **Edit** — Switch to inline editing
+  - **Refine** — Navigate to RefineView with this transcript
+  - **Delete** — Remove transcript
+  - **Append** — Continue recording and merge into this transcript
+
+## Editing State
+
+Inline editing within TranscribeView (lighter than the full EditView):
+
+- **Textarea** replacing the read-only display
+- **Markdown Preview** toggle (if enabled in Settings)
+- **Save** (Ctrl+S) — dispatches `commit_edits` intent
+- **Discard** — reverts to original text
+
+---
+
+## Special Features
+
+### Audio Import
+
+Click the import button to bring in external audio files for transcription. Supported formats: WAV, MP3, M4A, FLAC, OGG, WEBM.
+
+### Append Mode
+
+Continue recording onto a previous transcript. The new audio is merged with the existing text via the `append_to_transcript` intent. The append target is tracked in the navigation store.
+
+### Session Tags
+
+Tags selected during a session are persisted to `localStorage` and automatically assigned to new transcripts. This lets you batch-tag a series of related recordings.
+
+### Auto-Refine
+
+When enabled in Settings (`output.auto_refine`), new transcriptions are automatically sent to the SLM for refinement. The refined text is committed silently without user intervention.
+
+### Re-Transcribe
+
+If audio is cached (configurable in Settings), you can re-run ASR on the original audio — useful after changing the ASR model to a larger one.
+
+---
+
+## WebSocket Events
+
+| Event | Effect |
+|-------|--------|
+| `recording_started` | Transition to Recording state, reset transcript |
+| `recording_stopped` | Transition to Transcribing (unless cancelled) |
+| `transcription_complete` | Display transcript, auto-assign session tags, trigger auto-refine |
+| `transcription_error` | Show error message in transcript area |
+| `audio_level` | Update RecordingPulse amplitude (0–1 scale) |
+| `motd_ready` | Update SLM insight greeting |
+| `config_updated` | Refresh refinement/auto-refine/username settings |
+| `refinement_complete` | Auto-commit refined text (if auto-refine triggered it) |
+| `transcript_updated` | Reload title and tags for current transcript |
+| `tag_created/updated/deleted` | Reload tag list |
+
+---
+
+## See Also
+
+- [UI Views Overview](UI-Views-Overview) — Navigation and component architecture
+- [View: Transcripts](View-Transcripts) — Browse and manage all transcripts
+- [Architecture](Architecture) — Intent pattern and threading model

@@ -1,62 +1,115 @@
 # View: Refine
 
-The **Refine View** provides an AI-powered interface for improving transcription quality. It enables semantic post-processing using locally hosted Small Language Models (SLMs).
+The **RefineView** is the SLM-powered refinement workspace. Select a transcript, optionally customize the instructions, and watch the small language model transform raw speech into polished text.
 
-<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/refinement_view.png" alt="Refine View" width="800" />
+![Refinement View](images/refinement_view.png)
 
-## Component Hierarchy
+---
 
-The view divides into three functional zones:
+## Layout
 
-1.  **Comparison Area** (Top): Two side-by-side `ContentPanel` widgets.
-    *   **Left**: Original transcript (Immutable reference).
-    *   **Right**: Refined output (AI suggestion).
-2.  **Controls Area** (Bottom):
-    *   **Custom Instructions**: Free-form text input for steering the model (e.g., "Make it bullet points").
-    *   **Strength Selector**: A specialized widget (`StrengthSelector`) controlling the degree of rewriting.
-3.  **Loading Overlay**: A full-view overlay blocking interaction during inference.
+- **Empty State** — Prompt to navigate from Transcribe or Transcripts to select a transcript
+- **Two-Column View** — Original text (left) and refined/suggestion (right)
+- **Prompts Panel** — Saved prompt selector and custom instructions input
+- **Analytics Strip** — Before/after metrics comparison
+- **Action Buttons** — Refine, Accept, Discard, Copy, Edit
+
+---
+
+## Workflow
+
+1. **Select a transcript** — Navigate here from TranscribeView (click "Refine") or TranscriptsView (select + "Refine")
+2. **Customize instructions** (optional) — Enter custom refinement instructions or load a saved prompt
+3. **Click Refine** — Sends the transcript to the SLM with the selected refinement level
+4. **Review the result** — Compare original and refined text side-by-side, toggle diff view
+5. **Accept or Discard** — Accept commits the refined text to the database; Discard throws it away
 
 ---
 
 ## Refinement Levels
 
-The **Strength Selector** maps to distinct prompting strategies:
+| Level | Name | Behavior |
+|-------|------|----------|
+| 1 | Literal | Minimal cleanup — punctuation and capitalization only |
+| 2 | Structural | Default. Sentence structure and flow improvements |
+| 3 | Neutral | Moderate rewriting while preserving meaning |
+| 4 | Intent | Heavier rewriting focused on conveying the speaker's intent |
+| 5 | Overkill | Maximum transformation — complete rewrite for clarity |
 
-| Value | Internal Profile | Effect |
-| :---: | :--- | :--- |
-| **0** | `MINIMAL` | Grammar and capitalization fixes only. Preserves phrasing. |
-| **1** | `BALANCED` | **(Default)** Improves flow and punctuation while keeping the user's voice. |
-| **2** | `STRONG` | Significant restructuring. Fixes run-on sentences and awkward phrasing. |
-| **3** | `OVERKILL` | Academic/Formal rewrite. Vocabulary expansion and complex sentence structures. |
-
----
-
-## Capabilities & Interaction
-
-This view focuses on **Decision Making** (Accept vs. Discard).
-
-### Loading State
-When `is_loading` is True:
-*   All capabilities are disabled.
-*   Overlay is visible.
-*   User cannot navigate away via Intent (blocked by modal nature implicitly, though not strictly enforced by view).
-
-### Ready State
-| Action | Condition | Behavior |
-| :--- | :--- | :--- |
-| `REFINE` | Transcript Loaded | Re-runs refinement with current Strength and Instructions. |
-| `SAVE` | Refined Text Exists | **Accept**: Commits the refined text to `normalized_text` and returns to History. |
-| `DISCARD` | Always | **Cancel**: Discards the AI suggestion and returns to History unchanged. |
-| `COPY` | Refined Text Exists | Copies the **refined** text to clipboard. |
+See [Refinement System](Refinement-System) for the full technical details on prompt construction and chain-of-thought processing.
 
 ---
 
-## Signal Flow
+## Custom Instructions
 
-1.  **Orchestrator** (MainWindow) injects the transcript via `load_transcript_by_id(id, original_text)`.
-2.  User adjusts settings and clicks **Refine**.
-3.  `refinement_rerun_requested(id, profile, instructions)` is emitted.
-4.  Orchestrator calls `SLMService`, sets View to **Loading**.
-5.  On success, Orchestrator calls `set_comparison(id, original, refined)`.
-6.  User clicks **Save** -> `refinement_accepted(id, refined_text)` -> Database Update.
+### Inline Instructions
 
+Type custom instructions into the text area below the level selector. These are appended to the system prompt as additional guidance for the SLM.
+
+### Saved Prompts
+
+Transcripts tagged with the `Prompt` system tag are treated as saved instruction templates:
+
+- **Load** — Select from the dropdown to populate the custom instructions field
+- **Edit** — Click the edit button to jump to EditView for that prompt transcript
+- **Create** — Write your instructions as a transcript, then tag it with `Prompt`
+
+This is a power-user feature for people who want consistent refinement behavior across sessions.
+
+---
+
+## Diff View
+
+Toggle the diff view to see exactly what changed between the original and refined text:
+
+- Additions highlighted in green
+- Removals highlighted in red
+- DiffView component renders a side-by-side comparison
+
+---
+
+## Analytics Comparison
+
+After refinement completes, the analytics strip shows before/after metrics:
+
+| Metric | Shows |
+|--------|-------|
+| **Word Count** | Delta (+ or −) |
+| **Filler Words** | Reduction count |
+| **FK Grade** | Readability shift |
+
+Deltas are color-coded: improvements in green, regressions in amber.
+
+---
+
+## Bulk Refinement
+
+While primarily a single-transcript workspace, RefineView tracks bulk refinement progress initiated from TranscriptsView:
+
+- Progress bar with completed / failed / total
+- Cancel button
+- Spot-check continuation on completion
+
+See [View: Transcripts](View-Transcripts) for the full bulk refinement workflow.
+
+---
+
+## WebSocket Events
+
+| Event | Effect |
+|-------|--------|
+| `refinement_complete` | Update refined text, stop timer, show completion toast |
+| `refinement_error` | Show error message, reset UI |
+| `refinement_progress` | Update status message ("Preparing…", "Processing…") |
+| `bulk_refinement_started` | Initialize bulk progress tracking |
+| `bulk_refinement_progress` | Update bulk progress bar |
+| `bulk_refinement_complete` | Show summary, offer spot-check |
+| `bulk_refinement_error` | Show bulk error |
+
+---
+
+## See Also
+
+- [Refinement System](Refinement-System) — SLM architecture, prompt construction, chain-of-thought
+- [View: Edit](View-Edit) — Edit refined text or saved prompts
+- [View: Transcripts](View-Transcripts) — Bulk refinement from the library

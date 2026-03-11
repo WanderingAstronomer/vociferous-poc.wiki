@@ -10,13 +10,22 @@ This guide walks you through installing Vociferous and making your first transcr
 
 | Requirement | Minimum | Recommended |
 |-------------|---------|-------------|
-| **OS** | Linux (Wayland or X11) | Linux (Wayland) |
-| **Python** | 3.12+ | 3.12 |
-| **RAM** | 4 GB | 8 GB |
-| **GPU** | None (CPU-only mode) | NVIDIA CUDA |
-| **VRAM** | N/A | 4+ GB (for refinement) |
+| **OS** | Linux, macOS, or Windows | Linux (Wayland or X11) |
+| **Python** | 3.12 | 3.12 or 3.13 |
+| **RAM** | 4 GB | 8+ GB |
+| **GPU** | None (CPU mode) | NVIDIA with CUDA |
+| **VRAM** | N/A | 4+ GB (for ASR + SLM) |
+| **Disk** | 2 GB (base) | 10+ GB (with models) |
 
-### Wayland Users
+### Linux System Packages
+
+The install script checks for these automatically, but if you prefer to install them upfront:
+
+```bash
+sudo apt-get install build-essential python3.12-dev libportaudio2 xclip
+```
+
+### Wayland Users (Linux)
 
 For global hotkeys on Wayland, add your user to the `input` group:
 
@@ -36,26 +45,45 @@ git clone https://github.com/WanderingAstronomer/Vociferous.git
 cd Vociferous
 ```
 
-### 2. Create Virtual Environment
+### 2. Run the Install Script
 
 ```bash
-python -m venv .venv
+make install
 ```
 
-### 3. Install Dependencies
+This runs `scripts/install.sh`, which:
+1. Verifies Python 3.12 or 3.13
+2. Checks for required system packages
+3. Installs [uv](https://docs.astral.sh/uv/) if missing
+4. Creates a `.venv` and installs all Python dependencies via `uv sync`
+5. Verifies critical imports (ctranslate2, faster-whisper, webview, sounddevice, litestar)
+
+### 3. Build the Frontend
 
 ```bash
-.venv/bin/pip install -r requirements.txt
+make build
 ```
 
-### 4. Launch Vociferous
+Installs Node.js dependencies and runs a Vite production build into `frontend/dist/`.
+
+### 4. Download Models
 
 ```bash
-./vociferous
+make provision
+```
+
+Downloads the default ASR model (faster-whisper CTranslate2) and SLM model (Qwen3 CTranslate2) to `~/.cache/vociferous/models/`. This is a one-time download of several gigabytes.
+
+Alternatively, you can download models on-demand through the Settings view after first launch.
+
+### 5. Launch
+
+```bash
+./vociferous.sh
 ```
 
 > [!WARNING]
-> Always use the `./vociferous` script to launch the application. Running `python src/main.py` directly bypasses GPU library configuration and may cause issues.
+> Always use `./vociferous.sh` (Linux/macOS) or `vociferous.bat` (Windows) to launch. These scripts configure GPU library paths before starting Python.
 
 ---
 
@@ -63,113 +91,87 @@ python -m venv .venv
 
 ### What Happens on First Launch
 
-1. **Configuration directory created:** `~/.config/vociferous/`
-2. **Database initialized:** `~/.config/vociferous/vociferous.db`
-3. **Default settings applied**
+1. **Settings file created** at `~/.config/vociferous/settings.json`
+2. **Database initialized** at `~/.local/share/vociferous/vociferous.db`
+3. **Log file started** at `~/.local/state/vociferous/log/vociferous.log`
 
-### Model Download
-
-The Whisper model downloads automatically when you make your first transcription:
-- **Location:** `~/.cache/vociferous/models/`
-- **Default model:** `distil-large-v3` (~1.5 GB)
+If no ASR model is downloaded, the app navigates directly to the **Settings** view so you can download one.
 
 ### Default Settings
 
-| Setting | Default Value |
-|---------|---------------|
-| Whisper Model | `distil-large-v3` |
+| Setting | Default |
+|---------|---------|
+| ASR Model | `large-v3-turbo-int8` |
 | Device | Auto-detect (GPU if available) |
 | Language | English (`en`) |
-| Recording Mode | Push-to-talk |
-| Hotkey | `Right Alt` |
-| Refinement | Disabled |
+| Recording Mode | Press-to-toggle |
+| Activation Key | Right Alt |
+| Refinement | Enabled |
+| SLM Model | `qwen14b` |
+| Auto-copy | On |
+| UI Scale | 100% |
 
 ---
 
-## Quick Start Workflow
+## Quick Start
 
 ### Making Your First Recording
 
-1. **Press the hotkey** (default: `Right Alt`) to start recording
-2. **Speak clearly** into your microphone
-3. **Press the hotkey again** to stop recording
-4. **Wait** for transcription to complete
-5. **Review** your transcript in the display area
+1. **Press the hotkey** (default: Right Alt) or click the mic button
+2. **Speak** — the recording pulse animates in response to your voice
+3. **Press the hotkey again** (or click stop) to finish
+4. **Wait** for transcription (~1-3 seconds on GPU, longer on CPU)
+5. **View** your transcript in the workspace panel
 
-### Available Actions
+### After Transcription
 
-After transcription completes:
-- **Copy** — Copy text to clipboard
-- **Edit** — Modify the transcript
-- **Delete** — Remove the transcript
-- **Refine** — Improve with AI (if enabled)
+- Text is **auto-copied** to clipboard (if enabled in Settings)
+- Transcript is **saved** to the database automatically
+- From the transcript, you can **Edit**, **Refine**, **Tag**, or **Continue Recording**
 
----
+### Audio File Import
 
-## Configuring Settings
-
-Navigate to the **Settings** view (gear icon) to customize:
-
-### Whisper ASR Settings
-- **Architecture** — Select Whisper model variant
-- **Device** — Choose CPU, CUDA, or auto-detect
-- **Compute Type** — Precision/speed tradeoff
-- **Language** — Set transcription language
-
-### Recording Options
-- **Activation Key** — Change the recording hotkey
-- **Recording Mode** — Push-to-talk or toggle
-
-### Refinement (Optional)
-- **Enable AI Refinement** — Toggle the feature
-- **SLM Model** — Select refinement model
+You can also transcribe existing audio files:
+1. Click the **import button** in the Transcribe view
+2. Select a file (WAV, MP3, FLAC, OGG, M4A, OPUS, AAC, WEBM, WMA)
+3. The file is transcribed using the same ASR pipeline
 
 ---
 
-## Enabling Refinement (Optional)
+## Desktop Shortcut (Optional)
 
-The AI refinement feature improves transcripts by fixing grammar, punctuation, and formatting.
-
-### Enable Refinement
-
-1. Open **Settings** view
-2. Toggle **Enable AI Refinement** to ON
-3. Select your preferred **SLM Model**
-4. Click **Apply**
-
-### First Refinement
-
-On first use, Vociferous will:
-1. Download the source model (~4 GB)
-2. Convert to CTranslate2 format
-3. Load to GPU or CPU
-
-This process takes several minutes and only happens once per model.
-
-### GPU Memory
-
-Refinement models require significant VRAM:
-- **Qwen3-4B-Instruct:** ~4 GB
-- **Qwen2.5-3B-Instruct:** ~3 GB
-- **Qwen2.5-1.5B-Instruct:** ~1.5 GB
-
-If GPU memory is insufficient, Vociferous will prompt you to use CPU instead.
-
----
-
-## Desktop Entry (Optional)
-
-Add Vociferous to your application launcher:
+### Linux
 
 ```bash
-./scripts/install-desktop-entry.sh
+make install-desktop
 ```
 
-To remove:
+### macOS
 
 ```bash
-./scripts/uninstall-desktop-entry.sh
+make install-shortcut-mac
 ```
+
+### Windows
+
+```powershell
+make install-shortcut-windows
+```
+
+---
+
+## Data Locations
+
+All application data follows platform conventions:
+
+| Data | Linux | macOS | Windows |
+|------|-------|-------|---------|
+| **Settings** | `~/.config/vociferous/` | `~/Library/Application Support/vociferous/` | `%APPDATA%\vociferous\` |
+| **Database** | `~/.local/share/vociferous/` | `~/Library/Application Support/vociferous/` | `%LOCALAPPDATA%\vociferous\` |
+| **Models & Cache** | `~/.cache/vociferous/` | `~/Library/Caches/vociferous/` | `%LOCALAPPDATA%\vociferous\Cache\` |
+| **Logs** | `~/.local/state/vociferous/log/` | `~/Library/Logs/vociferous/` | `%LOCALAPPDATA%\vociferous\Logs\` |
+
+All paths can be overridden with environment variables: `VOCIFEROUS_CONFIG_DIR`, `VOCIFEROUS_DATA_DIR`, `VOCIFEROUS_CACHE_DIR`, `VOCIFEROUS_LOG_DIR`.
 
 ---
 
@@ -177,43 +179,39 @@ To remove:
 
 ### No Audio Input
 
-- Check microphone permissions in system settings
-- Verify the correct audio input device is selected
-- Restart Vociferous
+- Check microphone permissions in your OS settings
+- Verify `libportaudio2` is installed (Linux)
+- Try a different audio input device in your system sound settings
 
 ### Hotkey Not Working
 
-- **Wayland:** Ensure you're in the `input` group
+- **Wayland**: Ensure you're in the `input` group (see Prerequisites)
 - Check for conflicts with system keyboard shortcuts
-- Try a different hotkey in Settings
+- Change the activation key in Settings → Recording
 
 ### GPU Not Detected
 
-- Verify NVIDIA drivers are installed
-- Check CUDA installation: `nvidia-smi`
-- Always launch via `./vociferous` script
+- Verify NVIDIA drivers: `nvidia-smi`
+- Always launch via `./vociferous.sh` (configures CUDA paths)
+- Check Settings → Speech Recognition → Device dropdown
 
 ### Model Download Fails
 
 - Check internet connection
-- Verify disk space in `~/.cache/vociferous/`
-- Try manual download from HuggingFace
+- Verify disk space: `df -h ~/.cache/vociferous/`
+- Check logs: `~/.local/state/vociferous/log/vociferous.log`
+- Try manual provisioning: `make provision`
 
 ### Application Won't Start
 
-- Check the console for error messages
-- Verify Python version: `python --version` (need 3.12+)
-- Ensure all dependencies are installed
+- Check for stale lock file: `rm -f /tmp/vociferous.lock`
+- Verify the frontend is built: `ls frontend/dist/index.html`
+- Check logs for stack traces
 
 ---
 
-## Next Steps
+## See Also
 
-- **[Architecture](Architecture)** — Understand the system design
-- **[View-Transcribe](View-Transcribe)** — Learn about the recording interface
-- **[View-Settings](View-Settings)** — Explore all configuration options
-
----
-
-<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/startup_log.png" alt="Startup Log" width="800" />
-*Application startup showing model loading and initialization*
+- [Architecture](Architecture) — How the system is designed
+- [View: Settings](View-Settings) — All configuration options
+- [View: Transcribe](View-Transcribe) — Recording interface details

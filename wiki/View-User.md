@@ -1,85 +1,138 @@
-# User View
+# View: User
 
-The User View is a dedicated informational surface focusing on your journey with Vociferous.
+The **UserView** is a personal analytics dashboard that transforms your transcription history into insights about speaking patterns, productivity, and speech quality.
 
----
-
-## Overview
-
-The User View provides:
-- **Lifetime Statistics**: A dashboard of your dictation productivity.
-- **Usage Insights**: Personalized analysis of your speaking vs. typing speed.
-- **About Information**: Version details and documentation links.
-
-<img src="https://raw.githubusercontent.com/WanderingAstronomer/Vociferous/main/docs/images/user_view.png" alt="User View" width="800" />
+![User Dashboard](images/user_view-dashboard.png)
 
 ---
 
-## Location
+## Tabs
 
-`src/ui/views/user_view.py`
-
-**View ID:** `VIEW_USER` = `"user"`
-
----
-
-## Metric Groups
-
-The view organizes statistics into three semantic groups:
-
-### 1. Productivity Impact
-*   **Time Saved**: Estimated hours saved compared to manual typing (assuming approx. 40 WPM typing speed).
-*   **Words Captured**: Total word count across all transcripts.
-
-### 2. Usage & Activity
-*   **Transcriptions**: Total count of recording sessions.
-*   **Time Recorded**: Total duration of audio captured.
-*   **Avg. Length**: Average duration per recording session.
-*   **Total Silence**: Accumulated silence duration (pauses) within recordings.
-
-### 3. Speech Quality
-*   **Vocabulary**: Lexical complexity metric (unique words / total words).
-*   **Avg. Pauses**: Average duration of silence between speech segments.
-*   **Filler Words**: Count of detected disfluencies (um, uh, like, etc.).
+| Tab | Content |
+|-----|---------|
+| **Dashboard** | Visual KPI cards, activity heatmap, high-level metrics |
+| **Deep Dive** | Detailed breakdowns, processing performance, calculation explanations |
 
 ---
 
-## Insights Engine
+## Dashboard Tab
 
-The view generates dynamic insights based on your usage patterns:
+### Header
 
-*   **Speed Comparison**: Calculates the ratio between your speaking speed and average typing speed.
-    *   *Example:* "Speaking 3.2x faster than typing—voice is your superpower!"
-*   **Style Analysis**: Classifies your session style based on average duration.
-    *   *Short bursts:* "Quick-capture style: rapid-fire notes and thoughts."
-    *   *Long sessions:* "Deep-work style: long-form dictation sessions."
+- **Title** — "Your Vociferous Journey" (or "[Name]'s Vociferous Journey" if a name is configured)
+- **SLM Insight** — AI-generated observation about your usage patterns, refreshable on demand
+- **Show Calculations** toggle — Expand/collapse formula explanations for each metric
+
+### Activity Heatmap
+
+A calendar grid showing recording activity over time (displayed when you have 2+ sessions). Each cell represents a day, color-coded by recording volume.
+
+### Your Voice
+
+| Metric | Description |
+|--------|-------------|
+| **Transcriptions** | Total count of recordings |
+| **Total Words** | Cumulative word count across all transcripts |
+| **Time Recorded** | Cumulative recording duration |
+| **Avg Speed** | Average words per minute across all sessions |
+
+### Productivity
+
+| Metric | Description |
+|--------|-------------|
+| **Time Saved** | Estimated time saved vs. manual typing (based on your configured typing WPM) |
+| **Current Streak** | Consecutive days of recording up to today |
+| **Longest Streak** | All-time longest consecutive recording streak |
+| **Avg Length** | Average recording duration |
+
+### Speech Quality
+
+| Metric | Description |
+|--------|-------------|
+| **Avg Pauses** | Average silence percentage per recording (from VAD data) |
+| **Vocabulary** | Unique words ÷ total words (lexical diversity ratio, 0–1 scale) |
+| **Filler Words** | Total filler word count with per-word breakdown bar chart (top 5 filler words) |
 
 ---
 
-## Layout
+## Deep Dive Tab
 
-The view uses a centered, scrollable layout with a "Journey" header.
+Extended metrics with full detail.
 
-1.  **Title Bar**: `Your Vociferous Journey` (or personalized if configured).
-2.  **Stats Container**: Grouped metrics cards.
-3.  **Methodology**: Collapsible explanation of how metrics are calculated.
-4.  **Footer**: About links and version info.
+### Productivity Grid
+
+All Dashboard productivity metrics plus:
+- Total silence duration
+- Detailed duration breakdowns
+
+### Speech Quality Grid
+
+All Dashboard quality metrics plus:
+- Per-filler-word frequency bars
+- Vocabulary ratio explained
+
+### Readability
+
+| Metric | Description |
+|--------|-------------|
+| **Verbatim FK Grade** | Average Flesch-Kincaid grade of raw transcriptions |
+| **Refined FK Grade** | Average FK grade of refined versions (if any) |
+| **FK Grade Delta** | Readability improvement from refinement |
+
+Only shown when refined transcripts exist.
+
+### Processing Performance
+
+| Metric | Description |
+|--------|-------------|
+| **Transcription Speed** | Average realtime multiplier (e.g., "12.5×" means audio is transcribed 12.5× faster than real-time) |
+| **Refinement Throughput** | Average words per minute processed by the SLM |
+| **Total Transcription Time** | Cumulative ASR processing time |
+| **Total Refinement Time** | Cumulative SLM processing time |
+| **Refinement Time Saved** | Estimated time saved vs. manual editing |
+
+Only shown when timing data is available (transcripts with `transcription_time_ms` or `refinement_time_ms`).
+
+### Calculation Explanations
+
+Toggle "Show Calculations" to see the formulas and assumptions behind each metric. Each section expands with:
+- The exact formula used
+- Any assumptions (e.g., "typing WPM from Settings" for time saved)
+- Data source (e.g., "from VAD speech_duration_ms")
 
 ---
 
-## Capabilities
+## Data Source
 
-The User View is **read-only** and informational.
+UserView loads **all transcripts** (up to 10,000) to compute metrics client-side. All derived values use Svelte 5 `$derived.by()` for reactive recomputation when data changes.
 
-| Capability | Supported |
-|------------|-----------|
-| `can_edit` | No |
-| `can_refresh` | Yes (Auto-refreshes on view activation) |
+Transcripts with `include_in_analytics = false` (toggled in EditView) are excluded from calculations.
+
+---
+
+## SLM Insight
+
+The AI-generated insight is a short observation about your usage:
+- Generated by the SLM via `getInsight()` API call
+- **Refresh** button triggers a new generation (`refreshInsight()`)
+- Updated via `insight_ready` WebSocket event
+- Falls back to a data-derived message if SLM is unavailable
+
+---
+
+## WebSocket Events
+
+| Event | Effect |
+|-------|--------|
+| `transcription_complete` | Reload all data (new transcript affects metrics) |
+| `transcript_deleted` | Reload data |
+| `transcripts_batch_deleted` | Reload data |
+| `insight_ready` | Update SLM insight text |
 
 ---
 
 ## See Also
 
-- [View-History](View-History) — Where the data comes from
-- [View-Settings](View-Settings) — Application configuration
-- [Data-and-Persistence](Data-and-Persistence) — Underlying metrics data
+- [View: Settings](View-Settings) — Configure typing WPM and user name
+- [Refinement System](Refinement-System) — How refinement impacts readability metrics
+- [Data and Persistence](Data-and-Persistence) — Schema fields used for analytics

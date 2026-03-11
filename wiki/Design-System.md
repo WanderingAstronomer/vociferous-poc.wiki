@@ -1,152 +1,173 @@
 # Design System
 
-This page documents Vociferous's visual design system including colors, typography, spacing, and component styling.
+This page documents Vociferous's visual design system: CSS custom properties, color tokens, typography, and component styling conventions.
 
 ---
 
 ## Overview
 
-Vociferous uses a **token-based design system** with centralized constants for consistent styling across all UI components.
+Vociferous uses a **token-based design system** implemented entirely in CSS custom properties. The frontend is styled with **Tailwind CSS v4** utility classes referencing these tokens. There are no component-scoped `<style>` blocks except for custom animations.
 
 ### Design Files
 
 | File | Purpose |
 |------|---------|
-| `src/ui/constants/colors.py` | Color palette definitions |
-| `src/ui/constants/spacing.py` | Spacing scale and dimensions |
-| `src/ui/constants/__init__.py` | Typography and other constants |
-| `src/ui/styles/unified_stylesheet.py` | Global QSS stylesheet |
+| `frontend/src/app.css` | Root token definitions (colors, typography, spacing, surfaces) |
+| `frontend/tailwind.config.js` | Tailwind v4 configuration |
+| Component `.svelte` files | Tailwind utility classes in markup |
 
 ---
 
 ## Color System
 
-### Color Scales
+Colors are defined as 10-shade families (0 = lightest, 9 = darkest) plus semantic aliases.
 
-Vociferous uses numbered color scales from 0 (lightest) to 9 (darkest).
+### Gray Scale
 
-#### Gray Scale
+| Token | Usage |
+|-------|-------|
+| `--gray-0` | Pure white |
+| `--gray-1` – `--gray-2` | Light text, borders |
+| `--gray-3` – `--gray-4` | Secondary/tertiary text |
+| `--gray-5` – `--gray-6` | Muted elements |
+| `--gray-7` | Panel backgrounds, tertiary surfaces |
+| `--gray-8` | Content area backgrounds |
+| `--gray-9` | Shell background (title bar, icon rail) |
 
-| Token | Hex | Usage |
-|-------|-----|-------|
-| `GRAY_0` | `#ffffff` | Pure white |
-| `GRAY_1` | `#e0e0e0` | Lightest gray |
-| `GRAY_2` | `#d4d4d4` | Light gray |
-| `GRAY_3` | `#bbbbbb` | Primary text (light theme) |
-| `GRAY_4` | `#888888` | Secondary text |
-| `GRAY_5` | `#555555` | Tertiary text |
-| `GRAY_6` | `#4c4c4c` | Dark gray |
-| `GRAY_7` | `#3c3c3c` | Panel backgrounds |
-| `GRAY_8` | `#2a2a2a` | Content background |
-| `GRAY_9` | `#1e1e1e` | Shell background |
+### Accent Colors
 
-#### Blue Scale (Primary)
+| Family | Purpose |
+|--------|---------|
+| **Blue** (`--blue-0` to `--blue-9`) | Primary accent, links, focus states, active indicators |
+| **Green** (`--green-*`) | Success, recording active |
+| **Red** (`--red-*`) | Error, destructive actions, recording pulse |
+| **Orange** (`--orange-*`) | Warnings |
+| **Purple** (`--purple-*`) | Refinement, AI features |
 
-| Token | Hex | Usage |
-|-------|-----|-------|
-| `BLUE_0` | `#e6f0fa` | Lightest blue |
-| `BLUE_1` | `#cce0f5` | Light blue |
-| `BLUE_2` | `#99c2ed` | Hover states |
-| `BLUE_3` | `#6db3e8` | Active indicators |
-| `BLUE_4` | `#5a9fd4` | Primary accent (Content Border) |
-| `BLUE_5` | `#4a8ac0` | Buttons, links |
-| `BLUE_6` | `#3d4f5f` | Strong accent |
-| `BLUE_7` | `#2d5a7b` | Dark blue |
-| `BLUE_8` | `#2d3d4d` | Very dark blue |
-| `BLUE_9` | `#1a252e` | Darkest blue |
+### Semantic Surface Tokens
 
-#### Semantic Colors
+| Token | Maps To | Meaning |
+|-------|---------|---------|
+| `--shell-bg` | Gray-9 | Window frame, title bar, icon rail |
+| `--surface-primary` | Gray-9 | Main content background |
+| `--surface-secondary` | Gray-8 | Panels, cards |
+| `--surface-tertiary` | Gray-7 | Nested containers |
+| `--shell-border` | Gray-7 | Structural borders |
+| `--content-border` | Blue-4 | Focus / active borders |
 
-| Token | Hex | Usage |
-|-------|-----|-------|
-| `GREEN_5` | `#4caf50` | Success, recording active |
-| `RED_5` | `#ff6b6b` | Error, destructive actions |
-| `PURPLE_5` | `#8a2be2` | Refinement, AI features |
-| `ORANGE_5` | `#ffa500` | Warnings |
+### Text Hierarchy
 
-### Surface Colors
+| Token | Maps To | Usage |
+|-------|---------|-------|
+| `--text-primary` | Gray-2 | Body text |
+| `--text-secondary` | Gray-4 | Labels, metadata |
+| `--text-tertiary` | Gray-5 | Captions, hints |
 
-| Token | Value | Meaning |
+### Status Colors
+
+| Token | Usage |
+|-------|-------|
+| `--accent` | Blue-4 — primary interactive color |
+| `--success` | Green — recording active, confirmations |
+| `--error` | Red — destructive actions, errors |
+| `--warning` | Orange — alerts |
+| `--purple` | Purple — refinement/AI indicators |
+
+### Overlay Tokens
+
+| Token | Value | Usage |
 |-------|-------|-------|
-| `SHELL_BACKGROUND` | `GRAY_9` | Window / App Frame |
-| `CONTENT_BACKGROUND` | `GRAY_8` | Interactive Areas / Inputs |
-| `SHELL_BORDER` | `GRAY_7` | Structural Borders |
-| `CONTENT_BORDER` | `BLUE_4` | Focus / Active Borders |
-| `OVERLAY_BACKDROP` | `rgba(0,0,0,0.5)` | Modal overlays |
+| `--hover-overlay` | `rgba(255,255,255,0.08)` | Generic hover |
+| `--hover-overlay-blue` | `rgba(90,159,212,0.08)` | Blue-tinted hover |
+| `--overlay-backdrop` | `rgba(0,0,0,0.5)` | Modal backdrops |
 
 ---
 
 ## Typography
 
+### Font Stack
+
+- **Body**: Inter (system fallback: sans-serif)
+- **Monospace**: JetBrains Mono (system fallback: monospace)
+
 ### Font Scale
 
 | Token | Size | Usage |
 |-------|------|-------|
-| `FONT_SIZE_XS` | 10px | Captions, labels |
-| `FONT_SIZE_SM` | 12px | Secondary text |
-| `FONT_SIZE_MD` | 14px | Body text (default) |
-| `FONT_SIZE_LG` | 16px | Subheadings |
-| `FONT_SIZE_XL` | 20px | Headings |
-| `FONT_SIZE_XXL` | 28px | Page titles |
+| `--font-2xs` | 10px | Micro labels |
+| `--font-xs` | 11px | Footnotes |
+| `--font-sm` | 12px | Secondary text, metadata |
+| `--font-md` | 14px | Body text (default) |
+| `--font-lg` | 16px | Subheadings |
+| `--font-xl` | 20px | Section headings |
+| `--font-2xl` | 28px | Page titles |
+| `--font-3xl` | 36px | Display headings |
+| `--font-4xl` | 48px | Hero text |
 
-### Text Colors
+### Font Weights
 
-| Context | Token |
-|---------|-------|
-| Primary text | `TEXT_PRIMARY` (`GRAY_2`) |
-| Secondary text | `TEXT_SECONDARY` (`GRAY_4`) |
-| Tertiary text | `TEXT_TERTIARY` (`GRAY_5`) |
+| Weight | Usage |
+|--------|-------|
+| 400 (regular) | Body text |
+| 600 (semibold) | Headings, emphasis |
 
 ---
 
 ## Spacing Scale
 
-Vociferous uses a non-linear spacing scale:
+An 8-step spacing scale used via Tailwind's spacing utilities:
 
 | Token | Value | Usage |
 |-------|-------|-------|
-| `S0` | 4px | Tightest |
-| `S1` | 8px | Compact |
-| `S2` | 12px | Default gaps |
-| `S3` | 16px | Standard padding |
-| `S4` | 24px | Comfortable |
-| `S5` | 32px | Spacious |
-| `S6` | 48px | Generous |
-| `S7` | 64px | Maximum |
+| `--space-0` | 4px | Tightest gaps |
+| `--space-1` | 8px | Compact spacing |
+| `--space-2` | 12px | Default gaps |
+| `--space-3` | 16px | Standard padding |
+| `--space-4` | 24px | Section spacing |
+| `--space-5` | 32px | Generous padding |
+| `--space-6` | 48px | Large separators |
+| `--space-7` | 64px | Maximum spacing |
 
-### Semantic Aliases
+### Border Radius
 
-| Alias | Value | Usage |
-|-------|-------|-------|
-| `MINOR_GAP` | `S2` (12px) | Between related elements |
-| `MAJOR_GAP` | `S4` (24px) | Between sections |
-| `HEADER_CONTROLS_GAP` | `S3` (16px) | Below headers |
-
----
-
-## Unified Stylesheet
-
-### Location
-
-`src/ui/styles/unified_stylesheet.py`
-
-### Invariant
-
-> **Ad-hoc `setStyleSheet()` calls on individual widgets are forbidden.** All styling must go through the unified stylesheet or view-specific style modules.
+| Token | Value |
+|-------|-------|
+| `--radius-sm` | 4px |
+| `--radius-md` | 8px |
+| `--radius-lg` | 12px |
+| `--radius-xl` | 16px |
+| `--radius-full` | 9999px |
 
 ---
 
-## Icons
+## UI Scaling
 
-### Icon Directory
+The application supports zoom levels from 100% to 200%, controlled in Settings → Appearance. Scaling is applied via `document.documentElement.style.zoom` in JavaScript — no CSS media queries needed.
 
-`assets/icons/`
+---
 
-### Icon Access
+## Styling Conventions
 
-```python
-from src.core.resource_manager import ResourceManager
+### Rules
 
-icon_path = ResourceManager.get_icon_path("record")
-icon = QIcon(str(icon_path))
+1. **Use Tailwind utility classes** for all layout, spacing, color, and typography
+2. **Reference CSS custom properties** via `var(--token-name)` in Tailwind arbitrary values: `bg-[var(--surface-primary)]`
+3. **No `<style>` blocks** unless creating custom animations or keyframes
+4. **No inline styles** except for dynamic values (e.g., calculated positions, zoom)
+5. **Dark theme only** — no light mode. All tokens are calibrated for dark backgrounds
+
+### Component Pattern
+
+```svelte
+<div class="flex flex-col gap-[var(--space-2)] p-[var(--space-3)] rounded-[var(--radius-md)] bg-[var(--surface-secondary)] border border-[var(--shell-border)]">
+  <h2 class="text-[var(--font-lg)] font-semibold text-[var(--text-primary)]">Title</h2>
+  <p class="text-[var(--font-sm)] text-[var(--text-secondary)]">Description</p>
+</div>
 ```
+
+---
+
+## See Also
+
+- [UI Views Overview](UI-Views-Overview) — Shared components and stores
+- [Architecture](Architecture) — Frontend/backend boundary
