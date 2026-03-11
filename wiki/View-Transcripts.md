@@ -2,7 +2,11 @@
 
 The **TranscriptsView** is the library — a searchable, filterable, sortable list of every transcript with full-text search, tag management, and bulk operations.
 
+<<<<<<< HEAD
 ![Transcripts View](images/transcriptions_view.png)
+=======
+![Transcripts View](wiki/images/transcriptions_view.png)
+>>>>>>> 1dd9597 (v6.0.0 — Complete Wiki Overhaul)
 
 ---
 
