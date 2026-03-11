@@ -2,7 +2,7 @@
 
 The **Refinement System** is an offline post-processing subsystem that transforms raw Whisper transcription into polished, formatted text using Small Language Models (SLMs) running locally.
 
-<img src="images/refinement_view.png" alt="Refinement View" width="800" />
+<img src="https://raw.githubusercontent.com/wiki/WanderingAstronomer/Vociferous/wiki/images/refinement_view.png" alt="Refinement View" width="800" />
 
 ---
 

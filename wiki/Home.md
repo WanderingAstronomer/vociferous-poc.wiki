@@ -9,7 +9,7 @@
   </p>
 
   <br/>
-  <img src="images/transcribe_view-recording.png" alt="Vociferous Transcribe View during active recording" width="800"/>
+  <img src="https://raw.githubusercontent.com/wiki/WanderingAstronomer/Vociferous/wiki/images/transcribe_view-recording.png" alt="Vociferous Transcribe View during active recording" width="800"/>
   <p><em>The main transcription workspace with audio-reactive recording pulse, session tags, and activity heatmap.</em></p>
 </div>
 
@@ -95,19 +95,19 @@ Your voice data never leaves your device.
 
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px; justify-items: center;">
   <div style="text-align: center;">
-    <img src="images/transcriptions_view.png" alt="Transcriptions Library" style="width: 100%; max-width: 400px; height: auto;">
+    <img src="https://raw.githubusercontent.com/wiki/WanderingAstronomer/Vociferous/wiki/images/transcriptions_view.png" alt="Transcriptions Library" style="width: 100%; max-width: 400px; height: auto;">
     <br/><em>Searchable transcript library with tags and bulk actions</em>
   </div>
   <div style="text-align: center;">
-    <img src="images/refinement_view.png" alt="Refine View" style="width: 100%; max-width: 400px; height: auto;">
+    <img src="https://raw.githubusercontent.com/wiki/WanderingAstronomer/Vociferous/wiki/images/refinement_view.png" alt="Refine View" style="width: 100%; max-width: 400px; height: auto;">
     <br/><em>AI refinement workspace with side-by-side comparison</em>
   </div>
   <div style="text-align: center;">
-    <img src="images/edit_view.png" alt="Edit View" style="width: 100%; max-width: 400px; height: auto;">
+    <img src="https://raw.githubusercontent.com/wiki/WanderingAstronomer/Vociferous/wiki/images/edit_view.png" alt="Edit View" style="width: 100%; max-width: 400px; height: auto;">
     <br/><em>Focused editor with markdown rendering and tag management</em>
   </div>
   <div style="text-align: center;">
-    <img src="images/user_view-dashboard.png" alt="User Analytics" style="width: 100%; max-width: 400px; height: auto;">
+    <img src="https://raw.githubusercontent.com/wiki/WanderingAstronomer/Vociferous/wiki/images/user_view-dashboard.png" alt="User Analytics" style="width: 100%; max-width: 400px; height: auto;">
     <br/><em>Analytics dashboard with productivity metrics and streaks</em>
   </div>
 </div>
